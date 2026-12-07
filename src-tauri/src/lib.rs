@@ -1,4 +1,6 @@
+mod games;
 mod hotkeys;
+mod icons;
 mod overlay;
 mod settings;
 mod sysinfo;
@@ -58,9 +60,10 @@ fn suspend_hotkeys(app: AppHandle, suspended: bool) {
     hotkeys::suspend(&app, suspended);
 }
 
+/// `restore`: dem Spiel danach den Fokus zurückgeben (nicht, wenn gerade ein anderes Spiel gestartet wurde)
 #[tauri::command]
-fn hide_overlay(app: AppHandle) {
-    overlay::hide(&app, true);
+fn hide_overlay(app: AppHandle, restore: Option<bool>) {
+    overlay::hide(&app, restore.unwrap_or(true));
 }
 
 #[tauri::command]
@@ -125,6 +128,7 @@ pub fn run() {
             Some(vec![AUTOSTART_ARG]),
         ))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| hotkeys::handle(app, shortcut, event))
@@ -133,9 +137,16 @@ pub fn run() {
         .manage(SettingsState(std::sync::Mutex::new(loaded.clone())))
         .manage(hotkeys::HotkeyState::default())
         .manage(overlay::OverlayState::default())
+        .manage(games::library::LibraryState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             tray::create(&handle)?;
+
+            // Cover und Symbole dürfen von der Oberfläche angezeigt werden
+            let scope = app.asset_protocol_scope();
+            let _ = scope.allow_directory(games::library::covers_dir(), true);
+            let _ = scope.allow_directory(games::library::icons_dir(), true);
+
             overlay::create(&handle)?;
 
             if let Err(e) = hotkeys::set_overlay(&handle, &loaded.overlay_hotkey) {
@@ -203,7 +214,17 @@ pub fn run() {
             suspend_hotkeys,
             hide_overlay,
             open_main_window,
-            open_widget_window
+            open_widget_window,
+            games::library::get_library,
+            games::library::refresh_library,
+            games::library::launch_game,
+            games::library::set_favorite,
+            games::library::set_hidden,
+            games::library::rename_game,
+            games::library::add_manual_game,
+            games::library::remove_manual_game,
+            games::library::set_custom_cover,
+            games::library::reset_cover
         ])
         .run(tauri::generate_context!())
         .expect("GameHub konnte nicht gestartet werden");

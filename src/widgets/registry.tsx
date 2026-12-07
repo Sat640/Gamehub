@@ -2,6 +2,8 @@
 // Jeder Bereich hat eine kompakte Kachel für die Übersicht und eine Detail-Ansicht,
 // die groß aufgeht oder als eigenes Fenster abgelöst werden kann.
 import type { ComponentType } from "react";
+import { GamesTile } from "./games/GamesTile";
+import { GamesPanel } from "./games/GamesPanel";
 import { AppWindow, Clapperboard, Gamepad2, MessagesSquare, Music2, Play, SkipBack, SkipForward } from "lucide-react";
 
 export type WidgetId = "games" | "music" | "discord" | "programs" | "clips";
@@ -14,33 +16,6 @@ export interface WidgetDef {
   span: number;
   Tile: ComponentType;
   Panel: ComponentType;
-}
-
-/* ---------- Spiele ---------- */
-function GamesTile() {
-  return (
-    <div className="tile-games">
-      <div className="cover-row">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="cover-slot" />
-        ))}
-      </div>
-      <p className="tile-note">Noch keine Spiele. Die automatische Erkennung kommt in Etappe 2.</p>
-    </div>
-  );
-}
-
-function GamesPanel() {
-  return (
-    <Planned
-      stage={2}
-      items={[
-        "Installierte Spiele von Steam, Epic, EA, Ubisoft und Riot automatisch finden",
-        "Kacheln mit Cover, Suche und Favoriten",
-        "Spiele direkt starten, eigene .exe hinzufügen",
-      ]}
-    />
-  );
 }
 
 /* ---------- Clips ---------- */

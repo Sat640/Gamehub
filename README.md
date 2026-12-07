@@ -8,7 +8,7 @@ Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
 | Etappe | Inhalt | Status |
 |---|---|---|
 | 1 | Grundgerüst: Kachel-Übersicht, Overlay, Tray, Autostart, Einstellungen | fertig |
-| 2 | Spiele-Bibliothek | offen |
+| 2 | Spiele-Bibliothek | fertig |
 | 3 | Programme, Discord, Musik | offen |
 | 4 | Clipping (Replay-Puffer) | offen |
 | 5 | Clips-Galerie und Editor | offen |
@@ -88,12 +88,23 @@ src-tauri/           Rust-Teil
   src/hotkeys.rs     Globale Tastenkombinationen
   src/settings.rs    Einstellungen (JSON)
   src/sysinfo.rs     Windows-Version, Grafikkarte, Encoder-Wahl
+  src/icons.rs       Symbol aus einer .exe als PNG
+  src/games/         Spiele finden (Steam, Epic, EA, Ubisoft, Riot), Cover, Starten
 tools/               Hilfsskripte
 ```
 
 ## Einstellungen
 
 Gespeichert in `%APPDATA%\GameHub\settings.json`. Die Datei kann man löschen, dann gelten wieder die Standardwerte.
+
+## Spiele-Bibliothek
+
+- Gefunden werden: **Steam** (`libraryfolders.vdf`, `appmanifest_*.acf`), **Epic** (`*.item`-Manifeste),
+  **EA App**, **Ubisoft Connect** und **Riot** (Valorant, League of Legends) über die Registry.
+- Weitere Spiele: „Spiel hinzufügen" und die `.exe` auswählen.
+- Cover kommen von der Steam-CDN. Spiele anderer Plattformen werden per Namen im Steam-Shop gesucht.
+  Ohne Treffer erscheint ein Platzhalter mit Symbol und Name. Eigenes Cover: Rechtsklick → „Cover ändern".
+- Zwischenspeicher: `%APPDATA%\GameHub\covers` und `icons`. Favoriten usw.: `%APPDATA%\GameHub\library.json`.
 
 ## Verhalten
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { AppWindow, Settings, X } from "lucide-react";
 import { api } from "../lib/api";
+import { Toaster } from "../components/Toaster";
 import { Clock, LogoMark } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
@@ -76,6 +77,7 @@ export function OverlayApp() {
         <Dashboard onOpen={setOpen} />
       </div>
       <OpenPanel open={open} onClose={() => setOpen(null)} />
+      <Toaster />
     </div>
   );
 }

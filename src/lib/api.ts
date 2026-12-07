@@ -31,7 +31,7 @@ export const api = {
   getSystemInfo: () => invoke<SystemInfo>("get_system_info"),
   getSettingsPath: () => invoke<string>("get_settings_path"),
   suspendHotkeys: (suspended: boolean) => invoke<void>("suspend_hotkeys", { suspended }),
-  hideOverlay: () => invoke<void>("hide_overlay"),
+  hideOverlay: (restore = true) => invoke<void>("hide_overlay", { restore }),
   openMainWindow: () => invoke<void>("open_main_window"),
   openWidgetWindow: (id: string, title: string) => invoke<void>("open_widget_window", { id, title }),
 };

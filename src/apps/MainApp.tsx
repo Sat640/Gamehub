@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Settings } from "lucide-react";
+import { Toaster } from "../components/Toaster";
 import { Titlebar } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
@@ -29,6 +30,7 @@ export function MainApp() {
         <Dashboard onOpen={setOpen} />
       </main>
       <OpenPanel open={open} onClose={() => setOpen(null)} />
+      <Toaster />
     </div>
   );
 }
