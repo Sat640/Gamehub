@@ -128,13 +128,26 @@ h1, h2 { margin: 0; font-weight: 600; }
 
 /* ---------- Einstellungen ---------- */
 .section { margin-bottom: 22px; }
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
 .section h2 {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-dim);
-  margin-bottom: 6px;
 }
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.link:hover:not(:disabled) { color: var(--accent); }
 .rows {
   border: 1px solid var(--border);
   border-radius: var(--radius);

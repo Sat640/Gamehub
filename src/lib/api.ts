@@ -5,6 +5,7 @@ export interface Settings {
   autostart: boolean;
   startMinimized: boolean;
   closeToTray: boolean;
+  videoEncoder: "" | "nvenc" | "amf" | "qsv" | "x264";
 }
 
 export interface Gpu {

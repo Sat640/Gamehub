@@ -17,6 +17,9 @@ pub struct Settings {
     pub start_minimized: bool,
     /// X-Button versteckt das Fenster im Infobereich statt die App zu beenden
     pub close_to_tray: bool,
+    /// Video-Encoder für Clips: "nvenc" | "amf" | "qsv" | "x264".
+    /// Leer = noch nicht erkannt -> wird beim ersten Start automatisch gesetzt.
+    pub video_encoder: String,
 }
 
 impl Default for Settings {
@@ -25,6 +28,7 @@ impl Default for Settings {
             autostart: false,
             start_minimized: true,
             close_to_tray: true,
+            video_encoder: String::new(),
         }
     }
 }

@@ -21,7 +21,11 @@ fn get_settings(app: AppHandle, state: State<SettingsState>) -> Settings {
 }
 
 #[tauri::command]
-fn save_settings(app: AppHandle, state: State<SettingsState>, settings: Settings) -> Result<Settings, String> {
+fn save_settings(app: AppHandle, state: State<SettingsState>, mut settings: Settings) -> Result<Settings, String> {
+    // Erkannten Encoder nicht mit einem leeren Wert aus der Oberfläche überschreiben
+    if settings.video_encoder.is_empty() {
+        settings.video_encoder = state.0.lock().unwrap().video_encoder.clone();
+    }
     apply_autostart(&app, settings.autostart)?;
     settings::save(&settings)?;
     *state.0.lock().unwrap() = settings.clone();
@@ -75,6 +79,21 @@ pub fn run() {
             // Liegt die .exe inzwischen woanders, den Autostart-Eintrag auffrischen.
             if loaded.autostart {
                 let _ = apply_autostart(&handle, true);
+            }
+
+            // Erster Start: Hardware erkennen und passenden Encoder speichern.
+            // Läuft im Hintergrund, damit das Fenster nicht wartet.
+            if loaded.video_encoder.is_empty() {
+                let h = handle.clone();
+                std::thread::spawn(move || {
+                    let info = sysinfo::collect();
+                    let state = h.state::<SettingsState>();
+                    let mut s = state.0.lock().unwrap();
+                    s.video_encoder = info.recommended_encoder;
+                    if let Err(e) = settings::save(&s) {
+                        log::warn!("{e}");
+                    }
+                });
             }
 
             let started_by_windows = std::env::args().any(|a| a == AUTOSTART_ARG);

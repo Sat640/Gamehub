@@ -10,6 +10,20 @@ export function SettingsPage() {
   const [path, setPath] = useState("");
   const [version, setVersion] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const copySystemInfo = async () => {
+    if (!sys) return;
+    const lines = [
+      `Windows: ${sys.osName} (Build ${sys.osBuildFull})`,
+      ...sys.gpus.map((g) => `Grafik: ${g.name} (${g.vendor}, ${g.vramMb} MB)`),
+      `Encoder: ${sys.recommendedEncoder}`,
+      `Process Loopback: ${sys.processLoopbackSupported ? "ja" : "nein"}`,
+    ];
+    await navigator.clipboard.writeText(lines.join("\n"));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
 
   useEffect(() => {
     api.getSettings().then(setSettings).catch((e) => setError(String(e)));
@@ -69,7 +83,11 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section title="System">
+      <Section title="System" action={
+        <button className="link" onClick={copySystemInfo} disabled={!sys}>
+          {copied ? "Kopiert" : "Infos kopieren"}
+        </button>
+      }>
         <Row label="Windows">
           <span className="value">{sys ? `${sys.osName} · Build ${sys.osBuildFull}` : "…"}</span>
         </Row>
@@ -104,10 +122,13 @@ export function SettingsPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="section">
-      <h2>{title}</h2>
+      <div className="section-head">
+        <h2>{title}</h2>
+        {action}
+      </div>
       <div className="rows">{children}</div>
     </section>
   );
