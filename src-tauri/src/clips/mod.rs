@@ -83,6 +83,8 @@ pub struct Recorder {
     /// Wird bei jedem Start/Stopp erhöht, damit alte Überwachungs-Threads aufhören
     generation: AtomicU64,
     busy: Mutex<()>,
+    /// Zeitpunkte der letzten Abbrüche (für den automatischen Neustart)
+    crashes: Mutex<Vec<Instant>>,
 }
 
 impl Recorder {
@@ -356,7 +358,25 @@ fn spawn_watcher(app: AppHandle, gen: u64) {
         if let Some(err) = died {
             log::warn!("Aufnahme abgebrochen: {err}");
             stop(&app);
-            update(&app, |s| s.error = Some(format!("Aufnahme wurde unterbrochen: {err}")));
+            // Häufige Ursache: Das Spiel hat die Auflösung gewechselt oder eine Windows-Abfrage (UAC)
+            // war im Vordergrund. Dann einfach neu starten, aber höchstens 3-mal pro Minute.
+            let recent = {
+                let mut c = rec.crashes.lock().unwrap();
+                c.retain(|t| t.elapsed() < Duration::from_secs(60));
+                c.push(Instant::now());
+                c.len()
+            };
+            let enabled = app.state::<SettingsState>().0.lock().unwrap().replay_enabled;
+            if enabled && recent <= 3 {
+                std::thread::sleep(Duration::from_secs(2));
+                if start(&app).is_ok() {
+                    update(&app, |s| {
+                        s.warning = Some(format!("Die Aufnahme wurde automatisch neu gestartet ({err})."));
+                    });
+                }
+            } else {
+                update(&app, |s| s.error = Some(format!("Aufnahme wurde unterbrochen: {err}")));
+            }
             break;
         }
     });
