@@ -72,6 +72,8 @@ pub struct RecStatus {
     pub tracks: Vec<TrackStatus>,
     pub process_loopback: bool,
     pub last_clip: Option<SavedClip>,
+    /// Farbumwandlung läuft auf der Grafikkarte
+    pub gpu_convert: bool,
 }
 
 #[derive(Default)]
@@ -85,6 +87,8 @@ pub struct Recorder {
     busy: Mutex<()>,
     /// Zeitpunkte der letzten Abbrüche (für den automatischen Neustart)
     crashes: Mutex<Vec<Instant>>,
+    /// GPU-Farbumwandlung hat auf diesem PC nicht funktioniert -> nicht nochmal probieren
+    gpu_convert_failed: AtomicBool,
 }
 
 impl Recorder {
@@ -136,6 +140,10 @@ fn emit_status(app: &AppHandle) {
 fn update<F: FnOnce(&mut RecStatus)>(app: &AppHandle, f: F) {
     f(&mut app.state::<Recorder>().status.lock().unwrap());
     emit_status(app);
+}
+
+fn any_window_visible(app: &AppHandle) -> bool {
+    app.webview_windows().values().any(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
 }
 
 fn discord_pid(app: &AppHandle) -> Option<u32> {
@@ -206,6 +214,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         };
         let encoder = if available(&wanted) { wanted } else { "x264".to_string() };
         let seconds = s.replay_seconds.clamp(15, 120);
+        let wanted_encoder = encoder.clone();
         let mut cfg = VideoConfig {
             monitor,
             fps: if s.capture_fps == 30 { 30 } else { 60 },
@@ -213,22 +222,51 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
             quality: s.capture_quality.clone(),
             encoder,
             segment_wrap: (seconds as f64 / video::SEGMENT_SECONDS).ceil() as u32 + 4,
+            gpu_convert: false,
         };
         let dir = work_dir().join("replay");
-        let video = match start_video(&cfg, &dir) {
-            Ok(v) => v,
-            Err(e) if cfg.encoder != "x264" && caps.x264 => {
-                // Hardware-Encoder klappt nicht -> auf den Prozessor ausweichen
-                log::warn!("{} fehlgeschlagen: {e}", cfg.encoder);
-                warning = Some(format!(
-                    "{} konnte nicht gestartet werden ({e}). Es wird x264 über den Prozessor benutzt, das kostet mehr CPU.",
-                    video::encoder_label(&cfg.encoder)
-                ));
-                cfg.encoder = "x264".into();
-                start_video(&cfg, &dir).map_err(|e| format!("Aufnahme konnte nicht gestartet werden: {e}"))?
+        // Reihenfolge der Versuche: sparsamster Weg zuerst
+        //   1. gewählter Encoder + Farbumwandlung auf der GPU
+        //   2. gewählter Encoder ohne GPU-Umwandlung
+        //   3. x264 (Prozessor) mit / ohne GPU-Umwandlung
+        let gpu_ok = caps.scale_d3d11 && !rec.gpu_convert_failed.load(Ordering::SeqCst);
+        let mut attempts: Vec<(String, bool)> = Vec::new();
+        if gpu_ok {
+            attempts.push((cfg.encoder.clone(), true));
+        }
+        attempts.push((cfg.encoder.clone(), false));
+        if cfg.encoder != "x264" && caps.x264 {
+            if gpu_ok {
+                attempts.push(("x264".into(), true));
             }
-            Err(e) => return Err(format!("Aufnahme konnte nicht gestartet werden: {e}")),
-        };
+            attempts.push(("x264".into(), false));
+        }
+        let mut last_err = String::new();
+        let mut started = None;
+        for (enc, gpu) in attempts {
+            cfg.encoder = enc;
+            cfg.gpu_convert = gpu;
+            match start_video(&cfg, &dir) {
+                Ok(v) => {
+                    started = Some(v);
+                    break;
+                }
+                Err(e) => {
+                    log::warn!("Start mit {} (GPU-Umwandlung: {gpu}) fehlgeschlagen: {e}", cfg.encoder);
+                    if gpu {
+                        rec.gpu_convert_failed.store(true, Ordering::SeqCst);
+                    }
+                    last_err = e;
+                }
+            }
+        }
+        let video = started.ok_or_else(|| format!("Aufnahme konnte nicht gestartet werden: {last_err}"))?;
+        if cfg.encoder != wanted_encoder {
+            warning = Some(format!(
+                "{} konnte nicht gestartet werden ({last_err}). Es wird x264 über den Prozessor benutzt, das kostet deutlich mehr CPU.",
+                video::encoder_label(&wanted_encoder)
+            ));
+        }
         let audio = AudioEngine::start(
             &AudioConfig {
                 mic_enabled: s.mic_enabled,
@@ -263,6 +301,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
                 s.monitor = format!("{} ({})", cfg.monitor.name, cfg.monitor.gpu);
                 s.resolution = format!("{w}×{h}");
                 s.fps_target = cfg.fps;
+                s.gpu_convert = cfg.gpu_convert;
                 s.process_loopback = loopback_supported();
             });
             crate::tray::set_recording(app, true);
@@ -343,7 +382,8 @@ fn spawn_watcher(app: AppHandle, gen: u64) {
                 let buffered = sess.started.elapsed().as_secs_f64().min(sess.seconds as f64);
                 let seconds = sess.seconds;
                 drop(guard);
-                update(&app, |s| {
+                {
+                    let mut s = rec.status.lock().unwrap();
                     s.fps = stats.fps;
                     s.dropped = stats.dropped;
                     s.cpu_ffmpeg = (cpu_f * 10.0).round() / 10.0;
@@ -351,7 +391,11 @@ fn spawn_watcher(app: AppHandle, gen: u64) {
                     s.tracks = tracks;
                     s.buffered = buffered;
                     s.seconds = seconds;
-                });
+                }
+                // Nur melden, wenn jemand zuschaut (spart Arbeit, solange GameHub versteckt ist)
+                if any_window_visible(&app) {
+                    emit_status(&app);
+                }
                 continue;
             }
         }

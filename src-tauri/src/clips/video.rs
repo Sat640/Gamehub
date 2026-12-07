@@ -105,6 +105,8 @@ pub struct Caps {
     pub amf: bool,
     pub qsv: bool,
     pub x264: bool,
+    /// GPU-Skalierung/Farbumwandlung (ab FFmpeg 8)
+    pub scale_d3d11: bool,
 }
 
 pub fn probe_caps() -> Result<Caps, String> {
@@ -127,6 +129,7 @@ pub fn probe_caps() -> Result<Caps, String> {
         amf: enc.contains("h264_amf"),
         qsv: enc.contains("h264_qsv"),
         x264: enc.contains("libx264"),
+        scale_d3d11: filters.contains(" scale_d3d11 "),
     })
 }
 
@@ -140,6 +143,9 @@ pub struct VideoConfig {
     /// "nvenc" | "amf" | "qsv" | "x264"
     pub encoder: String,
     pub segment_wrap: u32,
+    /// Bild schon auf der Grafikkarte nach NV12 umwandeln (und ggf. verkleinern).
+    /// Spart Speicherbandbreite und Rechenzeit, braucht scale_d3d11.
+    pub gpu_convert: bool,
 }
 
 pub fn encoder_for_vendor(vendor: u32) -> &'static str {
@@ -166,9 +172,9 @@ fn bitrate_kbps(cfg: &VideoConfig) -> u32 {
     let pixels = (w * h) as f64 / (1920.0 * 1080.0);
     let fps = (cfg.fps as f64 / 60.0).max(0.6);
     let base = match cfg.quality.as_str() {
-        "low" => 9_000.0,
-        "medium" => 15_000.0,
-        _ => 24_000.0,
+        "low" => 6_000.0,
+        "medium" => 10_000.0,
+        _ => 16_000.0,
     };
     ((base * pixels.max(0.4) * fps) as u32).clamp(3_000, 80_000)
 }
@@ -192,26 +198,36 @@ pub fn build_args(cfg: &VideoConfig, dir: &Path) -> Vec<String> {
         cfg.monitor.output, cfg.fps
     );
     let (w, h) = output_size(cfg);
-    // Skalieren geht nur über den Arbeitsspeicher (kostet etwas CPU)
-    let sw_scale = format!(",hwdownload,format=bgra,scale={w}:{h}:flags=bilinear,format=nv12");
-    match cfg.encoder.as_str() {
-        "x264" => {
-            if scale {
-                filter.push_str(&sw_scale);
-            } else {
-                filter.push_str(",hwdownload,format=bgra,format=yuv420p");
-            }
+    if cfg.gpu_convert {
+        // Umwandlung + Skalierung mit dem Video-Prozessor der Grafikkarte (sehr sparsam)
+        filter.push_str(&format!(",scale_d3d11=width={w}:height={h}:format=nv12"));
+        match cfg.encoder.as_str() {
+            "x264" => filter.push_str(",hwdownload,format=nv12"),
+            "qsv" => filter.push_str(",hwmap=derive_device=qsv,format=qsv"),
+            _ => {} // NVENC/AMF nehmen die GPU-Bilder direkt
         }
-        "qsv" => {
-            if scale {
-                filter.push_str(&sw_scale);
-            } else {
-                filter.push_str(",hwmap=derive_device=qsv,format=qsv,vpp_qsv=format=nv12");
+    } else {
+        // Ohne scale_d3d11: Skalieren geht nur über den Arbeitsspeicher (kostet CPU)
+        let sw_scale = format!(",hwdownload,format=bgra,scale={w}:{h}:flags=bilinear,format=nv12");
+        match cfg.encoder.as_str() {
+            "x264" => {
+                if scale {
+                    filter.push_str(&sw_scale);
+                } else {
+                    filter.push_str(",hwdownload,format=bgra,format=yuv420p");
+                }
             }
-        }
-        _ => {
-            if scale {
-                filter.push_str(&sw_scale);
+            "qsv" => {
+                if scale {
+                    filter.push_str(&sw_scale);
+                } else {
+                    filter.push_str(",hwmap=derive_device=qsv,format=qsv,vpp_qsv=format=nv12");
+                }
+            }
+            _ => {
+                if scale {
+                    filter.push_str(&sw_scale);
+                }
             }
         }
     }
@@ -237,15 +253,17 @@ pub fn build_args(cfg: &VideoConfig, dir: &Path) -> Vec<String> {
     };
     match cfg.encoder.as_str() {
         "nvenc" => {
-            a.extend(["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "vbr", "-forced-idr", "1"].map(String::from));
+            // p1 = schnellste Stufe, ull = geringste Verzögerung, keine Mehrfachdurchläufe
+            a.extend(["-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull", "-multipass", "disabled", "-rc", "vbr", "-forced-idr", "1"].map(String::from));
             rate(&mut a);
         }
         "amf" => {
-            a.extend(["-c:v", "h264_amf", "-usage", "lowlatency", "-quality", "speed", "-rc", "vbr_peak"].map(String::from));
+            a.extend(["-c:v", "h264_amf", "-usage", "ultralowlatency", "-quality", "speed", "-rc", "vbr_peak"].map(String::from));
             rate(&mut a);
         }
         "qsv" => {
-            a.extend(["-c:v", "h264_qsv", "-preset", "veryfast"].map(String::from));
+            // low_power = fester Hardware-Encoder, belastet die Grafikeinheit kaum
+            a.extend(["-c:v", "h264_qsv", "-preset", "veryfast", "-low_power", "1"].map(String::from));
             rate(&mut a);
         }
         _ => {
@@ -284,7 +302,7 @@ pub fn build_args(cfg: &VideoConfig, dir: &Path) -> Vec<String> {
         "-progress".into(),
         "pipe:1".into(),
         "-stats_period".into(),
-        "0.2".into(),
+        "0.5".into(),
         "-nostats".into(),
         "-y".into(),
         dir.join("seg%03d.ts").to_string_lossy().into_owned(),
@@ -323,9 +341,8 @@ impl VideoProcess {
         {
             use std::os::windows::process::CommandExt;
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            const ABOVE_NORMAL_PRIORITY_CLASS: u32 = 0x0000_8000;
-            // Etwas höhere Priorität, damit die Aufnahme auch bei voller CPU-Last flüssig bleibt
-            cmd.creation_flags(CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS);
+            // Normale Priorität: Das Spiel hat Vorrang
+            cmd.creation_flags(CREATE_NO_WINDOW);
         }
         let mut child = cmd.spawn().map_err(|e| format!("FFmpeg konnte nicht gestartet werden: {e}"))?;
         let stats = Arc::new(Mutex::new(VideoStats::default()));

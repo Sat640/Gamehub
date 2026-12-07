@@ -109,7 +109,7 @@ function StatusTab() {
       {s.running && (
         <>
           <div className="stat-grid">
-            <Stat label="Encoder" value={s.encoderLabel} />
+            <Stat label="Encoder" value={`${s.encoderLabel}${s.gpuConvert ? " · GPU-Umwandlung" : ""}`} warn={s.encoder === "x264"} />
             <Stat label="Monitor" value={s.monitor} />
             <Stat label="Auflösung" value={`${s.resolution} · ${s.fpsTarget} FPS`} />
             <Stat label="Tatsächliche FPS" value={s.fps ? s.fps.toFixed(0) : "…"} warn={s.fps > 0 && s.fps < s.fpsTarget * 0.9} />

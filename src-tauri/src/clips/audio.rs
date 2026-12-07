@@ -529,7 +529,7 @@ pub mod win {
                 Some(ev) => {
                     let _ = WaitForSingleObject(ev, 100) == WAIT_OBJECT_0;
                 }
-                None => std::thread::sleep(Duration::from_millis(10)),
+                None => std::thread::sleep(Duration::from_millis(20)),
             }
             // Alle wartenden Pakete abholen
             loop {

@@ -38,6 +38,7 @@ export interface RecStatus {
   tracks: TrackStatus[];
   processLoopback: boolean;
   lastClip: SavedClip | null;
+  gpuConvert: boolean;
 }
 
 export interface Monitor {

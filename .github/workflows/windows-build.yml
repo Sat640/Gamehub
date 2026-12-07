@@ -56,7 +56,8 @@ jobs:
           $ver = (& $ff -hide_banner -version | Select-Object -First 1)
           $enc = (& $ff -hide_banner -encoders 2>$null | Select-String -Pattern 'h264_nvenc|h264_amf|h264_qsv|libx264 ' | ForEach-Object { ($_ -split '\s+')[2] }) -join ', '
           $dda = if (& $ff -hide_banner -filters 2>$null | Select-String ' ddagrab ') { 'ja' } else { 'NEIN' }
-          "FFmpeg: $ver`nEncoder: $enc`nddagrab: $dda" | Out-File ffinfo.txt -Encoding utf8
+          $sd = (& $ff -hide_banner -h filter=scale_d3d11 2>&1 | Select-String -Pattern '^\s+(width|height|format|nv12|p010|bgra)|Inputs|Outputs|D3D11' | ForEach-Object { $_.Line.Trim() }) -join '; '
+          "FFmpeg: $ver`nEncoder: $enc`nddagrab: $dda`nscale_d3d11: $sd" | Out-File ffinfo.txt -Encoding utf8
           Get-Content ffinfo.txt
 
       # Schnelltest: Ringpuffer-Stücke schreiben, verbinden und mit 3 Tonspuren zu MKV zusammenfügen
@@ -119,6 +120,6 @@ jobs:
           $notes = "Automatisch gebaut aus Branch ${{ github.ref_name }}, Commit $sha.`n`n" +
                    "**GameHub_..._x64-setup.exe** = Installer (empfohlen)`n" +
                    "**GameHub-portable.zip** = ohne Installation (entpacken, GameHub.exe starten)`n`n" +
-                   "``````n" + (Get-Content ffinfo.txt -Raw) + "``````"
+                   "```````n" + (Get-Content ffinfo.txt -Raw) + "``````"
           gh release create latest-build out/* --prerelease --target "${{ github.sha }}" `
             --title "Neuester Build ($sha)" --notes "$notes"
