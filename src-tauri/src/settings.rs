@@ -47,6 +47,12 @@ pub struct Settings {
     pub mic_enabled: bool,
     /// Leer = Standard-Mikrofon von Windows
     pub mic_device: String,
+    /// Discord als eigene Spur aufnehmen
+    pub record_discord: bool,
+    /// PC-Ton aufnehmen
+    pub record_system: bool,
+    /// Ausgabegerät für den PC-Ton, leer = Windows-Standard
+    pub output_device: String,
     /// Ton gegenüber dem Bild verschieben (ms, positiv = Ton später)
     pub av_offset_ms: i32,
     pub clip_sound: bool,
@@ -74,6 +80,9 @@ impl Default for Settings {
             capture_quality: "high".into(),
             mic_enabled: true,
             mic_device: String::new(),
+            record_discord: true,
+            record_system: true,
+            output_device: String::new(),
             av_offset_ms: 0,
             clip_sound: true,
             clip_notification: true,

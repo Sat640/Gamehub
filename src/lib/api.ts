@@ -20,6 +20,9 @@ export interface Settings {
   captureQuality: "high" | "medium" | "low";
   micEnabled: boolean;
   micDevice: string;
+  recordDiscord: boolean;
+  recordSystem: boolean;
+  outputDevice: string;
   avOffsetMs: number;
   clipSound: boolean;
   clipNotification: boolean;

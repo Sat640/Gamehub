@@ -59,7 +59,10 @@ fn save_settings(app: AppHandle, state: State<SettingsState>, mut settings: Sett
         || settings.capture_quality != current.capture_quality
         || settings.video_encoder != current.video_encoder
         || settings.mic_enabled != current.mic_enabled
-        || settings.mic_device != current.mic_device;
+        || settings.mic_device != current.mic_device
+        || settings.record_discord != current.record_discord
+        || settings.record_system != current.record_system
+        || settings.output_device != current.output_device;
     settings::save(&settings)?;
     *state.0.lock().unwrap() = settings.clone();
     if capture_changed {
@@ -272,6 +275,7 @@ pub fn run() {
             clips::replay_save,
             clips::replay_monitors,
             clips::replay_mic_devices,
+            clips::replay_output_devices,
             clips::open_clip_folder,
             clips::clip_folder_path
         ])

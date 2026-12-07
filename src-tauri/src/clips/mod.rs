@@ -271,6 +271,9 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
             &AudioConfig {
                 mic_enabled: s.mic_enabled,
                 mic_device: s.mic_device.clone(),
+                discord_enabled: s.record_discord,
+                system_enabled: s.record_system,
+                output_device: s.output_device.clone(),
                 process_loopback: loopback_supported(),
                 buffer_seconds: seconds as u64 + 20,
             },
@@ -531,6 +534,18 @@ pub async fn replay_mic_devices() -> Vec<AudioDevice> {
     #[cfg(windows)]
     {
         audio::win::list_capture_devices().into_iter().map(|(id, name)| AudioDevice { id, name }).collect()
+    }
+    #[cfg(not(windows))]
+    {
+        vec![]
+    }
+}
+
+#[tauri::command]
+pub async fn replay_output_devices() -> Vec<AudioDevice> {
+    #[cfg(windows)]
+    {
+        audio::win::list_render_devices().into_iter().map(|(id, name)| AudioDevice { id, name }).collect()
     }
     #[cfg(not(windows))]
     {

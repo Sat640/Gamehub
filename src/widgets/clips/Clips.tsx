@@ -182,11 +182,13 @@ function SettingsTab() {
   const { settings: s, update } = useSettings();
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [mics, setMics] = useState<AudioDevice[]>([]);
+  const [outputs, setOutputs] = useState<AudioDevice[]>([]);
   const [folder, setFolder] = useState("");
 
   useEffect(() => {
     replay.monitors().then(setMonitors);
     replay.micDevices().then(setMics);
+    replay.outputDevices().then(setOutputs);
     replay.folderPath().then(setFolder);
   }, []);
   useEffect(() => {
@@ -276,19 +278,42 @@ function SettingsTab() {
         </Row>
       </Section>
 
-      <Section title="Ton">
-        <Row label="Mikrofon aufnehmen">
-          <Toggle checked={s.micEnabled} onChange={(v) => update({ micEnabled: v })} />
+      <Section title="Ton im Clip">
+        <Row label="Mikrofon" hint="Eingabe: deine Stimme als eigene Spur.">
+          <div className="ctrl-pair">
+            <select className="select" value={s.micDevice} disabled={!s.micEnabled} onChange={(e) => update({ micDevice: e.target.value })}>
+              <option value="">Windows-Standard</option>
+              {mics.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <Toggle checked={s.micEnabled} onChange={(v) => update({ micEnabled: v })} />
+          </div>
         </Row>
-        <Row label="Mikrofon">
-          <select className="select" value={s.micDevice} disabled={!s.micEnabled} onChange={(e) => update({ micDevice: e.target.value })}>
-            <option value="">Windows-Standard</option>
-            {mics.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+        <Row label="Discord" hint="Stimmen aus Discord als eigene Spur.">
+          <Toggle checked={s.recordDiscord} onChange={(v) => update({ recordDiscord: v })} />
+        </Row>
+        <Row
+          label="PC-Ton"
+          hint={
+            s.outputDevice
+              ? "Ausgabe: nur dieses Gerät. Discord kann hier nicht herausgefiltert werden."
+              : "Ausgabe: Spiel, Musik und alles andere – ohne Discord."
+          }
+        >
+          <div className="ctrl-pair">
+            <select className="select" value={s.outputDevice} disabled={!s.recordSystem} onChange={(e) => update({ outputDevice: e.target.value })}>
+              <option value="">Windows-Standard</option>
+              {outputs.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <Toggle checked={s.recordSystem} onChange={(v) => update({ recordSystem: v })} />
+          </div>
         </Row>
         <Row label="Ton-Versatz" hint="Falls Bild und Ton im Clip nicht ganz zusammenpassen. Positiv = Ton später.">
           <div className="range-row">

@@ -745,3 +745,5 @@ html.overlay-mode, html.overlay-mode body { background: transparent; }
 .range-val { min-width: 40px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .slider.wide { width: 180px; }
 .input.num { width: 80px; }
+.ctrl-pair { display: flex; align-items: center; gap: 12px; }
+.ctrl-pair .select { max-width: 260px; }

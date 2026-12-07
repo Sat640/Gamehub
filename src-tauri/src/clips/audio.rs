@@ -37,7 +37,8 @@ pub struct Shared {
 pub enum Source {
     Off,
     Mic { device_id: String },
-    SystemLoopback,
+    /// Loopback eines Ausgabegeräts ("" = Windows-Standard)
+    SystemLoopback { device_id: String },
     Process { pid: u32, include: bool },
 }
 
@@ -69,6 +70,10 @@ impl Worker {
 pub struct AudioConfig {
     pub mic_enabled: bool,
     pub mic_device: String,
+    pub discord_enabled: bool,
+    pub system_enabled: bool,
+    /// Ausgabegerät für den PC-Ton ("" = Windows-Standard, dann wird Discord herausgefiltert)
+    pub output_device: String,
     /// Process Loopback möglich (Windows-Build >= 20348)
     pub process_loopback: bool,
     pub buffer_seconds: u64,
@@ -79,6 +84,9 @@ pub struct AudioEngine {
     workers: [Option<Worker>; 3],
     process_loopback: bool,
     discord_pid: Option<u32>,
+    discord_enabled: bool,
+    system_enabled: bool,
+    output_device: String,
 }
 
 impl AudioEngine {
@@ -90,15 +98,23 @@ impl AudioEngine {
             levels: Default::default(),
             states: Mutex::new(Default::default()),
         });
-        let mut engine = AudioEngine { shared, workers: [None, None, None], process_loopback: cfg.process_loopback, discord_pid: None };
+        let mut engine = AudioEngine {
+            shared,
+            workers: [None, None, None],
+            process_loopback: cfg.process_loopback,
+            discord_pid: None,
+            discord_enabled: cfg.discord_enabled,
+            system_enabled: cfg.system_enabled,
+            output_device: cfg.output_device.clone(),
+        };
         let mic = if cfg.mic_enabled { Source::Mic { device_id: cfg.mic_device.clone() } } else { Source::Off };
-        engine.set_source(0, mic);
+        engine.set_source(0, mic, "aus");
         engine.discord_pid = discord_pid;
         engine.apply_discord();
         engine
     }
 
-    fn set_source(&mut self, track: usize, source: Source) {
+    fn set_source(&mut self, track: usize, source: Source, off_text: &str) {
         if self.workers[track].as_ref().map(|w| w.source == source).unwrap_or(false) {
             return;
         }
@@ -107,28 +123,31 @@ impl AudioEngine {
         }
         self.shared.levels[track].store(0, Ordering::Relaxed);
         if source == Source::Off {
-            let text = match track {
-                0 => "aus",
-                1 if !self.process_loopback => "nicht unterstützt (Windows zu alt)",
-                1 => "Discord läuft nicht",
-                _ => "aus",
-            };
-            set_state(&self.shared, track, text, track == 1 && self.process_loopback);
+            set_state(&self.shared, track, off_text, off_text == "Discord läuft nicht");
             return;
         }
         self.workers[track] = Some(Worker::spawn(self.shared.clone(), track, source));
     }
 
     fn apply_discord(&mut self) {
-        match (self.process_loopback, self.discord_pid) {
-            (true, Some(pid)) => {
-                self.set_source(1, Source::Process { pid, include: true });
-                self.set_source(2, Source::Process { pid, include: false });
-            }
-            _ => {
-                self.set_source(1, Source::Off);
-                self.set_source(2, Source::SystemLoopback);
-            }
+        let pid = if self.process_loopback { self.discord_pid } else { None };
+        // Spur 1: nur Discord
+        match (self.discord_enabled, pid) {
+            (false, _) => self.set_source(1, Source::Off, "aus"),
+            (true, Some(pid)) => self.set_source(1, Source::Process { pid, include: true }, ""),
+            (true, None) if !self.process_loopback => self.set_source(1, Source::Off, "nicht unterstützt (Windows zu alt)"),
+            (true, None) => self.set_source(1, Source::Off, "Discord läuft nicht"),
+        }
+        // Spur 2: PC-Ton
+        if !self.system_enabled {
+            self.set_source(2, Source::Off, "aus");
+        } else if !self.output_device.is_empty() {
+            // Bestimmtes Ausgabegerät gewählt: Dort ist Discord nicht herausfilterbar
+            self.set_source(2, Source::SystemLoopback { device_id: self.output_device.clone() }, "");
+        } else if let Some(pid) = pid {
+            self.set_source(2, Source::Process { pid, include: false }, "");
+        } else {
+            self.set_source(2, Source::SystemLoopback { device_id: String::new() }, "");
         }
     }
 
@@ -394,10 +413,19 @@ pub mod win {
 
     /// Alle aktiven Mikrofone: (ID, Name)
     pub fn list_capture_devices() -> Vec<(String, String)> {
+        list_devices(eCapture)
+    }
+
+    /// Alle aktiven Ausgabegeräte (Lautsprecher, Kopfhörer): (ID, Name)
+    pub fn list_render_devices() -> Vec<(String, String)> {
+        list_devices(eRender)
+    }
+
+    fn list_devices(flow: EDataFlow) -> Vec<(String, String)> {
         unsafe {
             let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
             let Ok(en) = enumerator() else { return vec![] };
-            let Ok(coll) = en.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE) else { return vec![] };
+            let Ok(coll) = en.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) else { return vec![] };
             let n = coll.GetCount().unwrap_or(0);
             (0..n)
                 .filter_map(|i| coll.Item(i).ok())
@@ -484,11 +512,21 @@ pub mod win {
                 let conv = init_shared(&client, 0)?;
                 (client, name, if device_id.is_empty() { Some((eCapture, device_id_of(&en, eCapture))) } else { None }, conv, false)
             }
-            Source::SystemLoopback => {
-                let device = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|_| "Kein Ausgabegerät".to_string())?;
+            Source::SystemLoopback { device_id } => {
+                let device = if device_id.is_empty() {
+                    en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|_| "Kein Ausgabegerät".to_string())?
+                } else {
+                    let wide: Vec<u16> = device_id.encode_utf16().chain(std::iter::once(0)).collect();
+                    en.GetDevice(PCWSTR(wide.as_ptr())).map_err(|_| "Gewähltes Ausgabegerät nicht gefunden".to_string())?
+                };
+                let name = device_name(&device);
                 let client: IAudioClient = device.Activate(CLSCTX_ALL, None).map_err(err)?;
                 let conv = init_shared(&client, AUDCLNT_STREAMFLAGS_LOOPBACK)?;
-                (client, "gesamter PC-Ton".to_string(), Some((eRender, device_id_of(&en, eRender))), conv, false)
+                if device_id.is_empty() {
+                    (client, "gesamter PC-Ton".to_string(), Some((eRender, device_id_of(&en, eRender))), conv, false)
+                } else {
+                    (client, format!("{name} (inkl. Discord)"), None, conv, false)
+                }
             }
             Source::Process { pid, include } => {
                 let client = activate_process_loopback(*pid, *include)?;

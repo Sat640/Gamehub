@@ -68,6 +68,7 @@ export const replay = {
   save: () => invoke("replay_save"),
   monitors: () => invoke<Monitor[]>("replay_monitors"),
   micDevices: () => invoke<AudioDevice[]>("replay_mic_devices"),
+  outputDevices: () => invoke<AudioDevice[]>("replay_output_devices"),
   openFolder: () => invoke("open_clip_folder").catch((e) => toast(String(e), "error")),
   folderPath: () => invoke<string>("clip_folder_path"),
 };
