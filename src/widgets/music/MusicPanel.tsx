@@ -1,13 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { FolderOpen, RefreshCw, Search } from "lucide-react";
+import { AppWindow, FolderOpen, Power, RefreshCw, Search } from "lucide-react";
 import { api } from "../../lib/api";
-import { formatTime, local, spotify, useLocalPlayer, usePlaylist, useSpotify, type NowPlaying } from "../../lib/music";
+import {
+  appLabel,
+  formatTime,
+  local,
+  spotify,
+  sysmedia,
+  useLocalPlayer,
+  usePlaylist,
+  useSpotify,
+  useSysMedia,
+  useYouTube,
+  youtube,
+  type NowPlaying,
+} from "../../lib/music";
 import { toast } from "../../lib/toast";
 import { Cover, Progress, Transport, VolumeSlider } from "./parts";
 
-type Tab = "local" | "spotify";
+type Tab = "local" | "spotify" | "youtube" | "system";
 
 export function MusicPanel() {
   const [tab, setTab] = useState<Tab>("local");
@@ -20,8 +33,14 @@ export function MusicPanel() {
         <button className={tab === "spotify" ? "on" : ""} onClick={() => setTab("spotify")}>
           Spotify
         </button>
+        <button className={tab === "youtube" ? "on" : ""} onClick={() => setTab("youtube")}>
+          YouTube Music
+        </button>
+        <button className={tab === "system" ? "on" : ""} onClick={() => setTab("system")}>
+          Andere Apps
+        </button>
       </div>
-      {tab === "local" ? <LocalTab /> : <SpotifyTab />}
+      {tab === "local" ? <LocalTab /> : tab === "spotify" ? <SpotifyTab /> : tab === "youtube" ? <YouTubeTab /> : <SystemTab />}
     </div>
   );
 }
@@ -292,6 +311,135 @@ function SpotifyTab() {
           Trennen
         </button>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- YouTube Music ---------------- */
+
+function YouTubeTab() {
+  const y = useYouTube();
+  if (!y) return null;
+
+  if (!y.open) {
+    return (
+      <div className="yt-intro">
+        <div className="yt-logo" aria-hidden>
+          <svg viewBox="0 0 48 48" width="44" height="44">
+            <circle cx="24" cy="24" r="22" fill="#ff0033" />
+            <circle cx="24" cy="24" r="10.5" fill="none" stroke="#fff" strokeWidth="2.2" />
+            <path d="M21 19.5v9l7.5-4.5z" fill="#fff" />
+          </svg>
+        </div>
+        <div className="yt-text">
+          <h3>YouTube Music in GameHub</h3>
+          <p className="muted">
+            Öffnet YouTube Music in einem eigenen Fenster. Melde dich dort einmal mit deinem Google-Konto an – die Anmeldung bleibt
+            gespeichert. Danach steuerst du die Musik hier, im Mini-Player und im Overlay. Schließt du das Fenster, läuft die Musik weiter.
+          </p>
+          <button className="btn btn-primary" onClick={youtube.open}>
+            YouTube Music öffnen
+          </button>
+          <p className="muted small">
+            Falls Google die Anmeldung im Fenster ablehnt: Spiel YouTube Music einfach im Browser ab. GameHub zeigt und steuert es dann
+            unter „Andere Apps“.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const np: NowPlaying = {
+    source: "youtube",
+    title: y.title,
+    artist: y.artist,
+    cover: y.cover || null,
+    coverIsUrl: true,
+    playing: y.playing,
+    position: y.position,
+    duration: y.duration,
+    volume: null,
+    toggle: () => youtube.control("toggle"),
+    next: () => youtube.control("next"),
+    prev: () => youtube.control("prev"),
+    seek: (t) => youtube.control(`seek:${t.toFixed(1)}`),
+    setVolume: null,
+  };
+
+  return (
+    <div className="spotify-tab">
+      {y.title ? (
+        <div className="now-playing big">
+          <Cover src={np.cover} isUrl size={140} />
+          <div className="np-main">
+            <div className="np-title">{y.title}</div>
+            <div className="np-artist">{[y.artist, y.album].filter(Boolean).join(" · ")}</div>
+            <div className="music-source">YouTube Music</div>
+            <div className="np-controls">
+              <Transport np={np} />
+              <Progress position={y.position} duration={y.duration} onSeek={np.seek} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="empty">YouTube Music ist offen. Such dir dort einen Song aus – er erscheint dann hier.</div>
+      )}
+      <div className="spotify-foot">
+        <button className="btn btn-small" onClick={() => youtube.control("show")}>
+          <AppWindow size={13} /> Fenster zeigen
+        </button>
+        <button className="btn btn-small" onClick={() => youtube.control("quit")}>
+          <Power size={13} /> YouTube Music beenden
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Andere Apps (Windows-Mediensteuerung) ---------------- */
+
+function SystemTab() {
+  const m = useSysMedia();
+  if (!m) return null;
+  if (!m.title) {
+    return (
+      <div className="empty">
+        Gerade spielt keine andere App Musik. Starte z. B. YouTube oder YouTube Music im Browser oder die Spotify-App – GameHub zeigt den
+        Song dann hier an und kann ihn steuern (Pause, Weiter, Zurück). Das geht auch ohne Spotify Premium.
+      </div>
+    );
+  }
+  const np: NowPlaying = {
+    source: "system",
+    title: m.title,
+    artist: m.artist,
+    cover: m.cover,
+    coverIsUrl: false,
+    playing: m.playing,
+    position: m.position,
+    duration: m.duration,
+    volume: null,
+    toggle: () => sysmedia.control("toggle"),
+    next: () => sysmedia.control("next"),
+    prev: () => sysmedia.control("prev"),
+    seek: m.duration > 0 ? (t) => sysmedia.control("seek", t) : null,
+    setVolume: null,
+  };
+  return (
+    <div className="spotify-tab">
+      <div className="now-playing big">
+        <Cover src={m.cover} size={140} />
+        <div className="np-main">
+          <div className="np-title">{m.title}</div>
+          <div className="np-artist">{m.artist}</div>
+          <div className="music-source">Läuft in: {appLabel(m.app)}</div>
+          <div className="np-controls">
+            <Transport np={np} />
+            {m.duration > 0 && <Progress position={m.position} duration={m.duration} onSeek={np.seek} />}
+          </div>
+        </div>
+      </div>
+      <p className="muted small">Hier erscheint, was Windows bei den Lautstärke-Tasten anzeigt – aus jeder App, die das unterstützt.</p>
     </div>
   );
 }

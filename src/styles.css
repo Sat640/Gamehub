@@ -1081,3 +1081,10 @@ html.overlay-mode, html.overlay-mode body { background: transparent; }
 .tile-row-name { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .tile-row-ctrl { gap: 4px; }
 .tile-row-ctrl .select { margin-right: 8px; }
+
+/* ---------- YouTube Music ---------- */
+.yt-intro { display: flex; gap: 18px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(135deg, rgba(255, 0, 51, 0.1), transparent 60%), var(--bg-raised); }
+.yt-text { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 560px; }
+.yt-text h3 { font-size: 16px; }
+.yt-text p { margin: 0; line-height: 1.55; }
+.music-panel > .segmented button { padding: 0 12px; }

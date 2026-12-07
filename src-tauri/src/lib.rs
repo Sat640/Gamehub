@@ -204,6 +204,8 @@ pub fn run() {
         .manage(discord::DiscordState::default())
         .manage(music::local::LocalPlayer::default())
         .manage(music::spotify::Spotify::default())
+        .manage(music::system::SysMediaState::default())
+        .manage(music::youtube::YtMusicState::default())
         .manage(clips::Recorder::default())
         .manage(clips::gallery::GalleryState::default())
         .manage(clips::editor::EditorState::default())
@@ -226,6 +228,9 @@ pub fn run() {
             discord::start_watcher(handle.clone());
             music::local::init(&handle);
             music::spotify::init(&handle);
+            music::system::start_watcher(handle.clone());
+            let _ = std::fs::create_dir_all(music::system::covers_dir());
+            let _ = scope.allow_directory(music::system::covers_dir(), true);
             clips::init(&handle);
 
             overlay::create(&handle)?;
@@ -266,6 +271,12 @@ pub fn run() {
                     api.prevent_close();
                     overlay::hide(app, true);
                 }
+                // YouTube Music: Schließen versteckt nur, die Musik läuft weiter
+                (music::youtube::LABEL, WindowEvent::CloseRequested { api, .. }) => {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                (music::youtube::LABEL, WindowEvent::Destroyed) => music::youtube::closed(app),
                 // Alt+Tab o. Ä. aus dem Overlay heraus -> Overlay ausblenden
                 (overlay::LABEL, WindowEvent::Focused(false)) => {
                     if overlay::is_visible(app) {
@@ -313,6 +324,11 @@ pub fn run() {
             music::spotify::spotify_cancel_login,
             music::spotify::spotify_logout,
             music::spotify::spotify_control,
+            music::system::sysmedia_state,
+            music::system::sysmedia_control,
+            music::youtube::ytmusic_open,
+            music::youtube::ytmusic_control,
+            music::youtube::ytmusic_state,
             clips::replay_status,
             clips::replay_set_enabled,
             clips::replay_save,

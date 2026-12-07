@@ -62,6 +62,69 @@ export const spotify = {
   control: (action: "play" | "pause" | "next" | "previous") => report(invoke("spotify_control", { action })),
 };
 
+export interface YtState {
+  open: boolean;
+  title: string;
+  artist: string;
+  album: string;
+  cover: string;
+  playing: boolean;
+  position: number;
+  duration: number;
+}
+
+export interface SysMedia {
+  available: boolean;
+  app: string;
+  title: string;
+  artist: string;
+  cover: string | null;
+  playing: boolean;
+  position: number;
+  duration: number;
+}
+
+export const youtube = {
+  state: () => invoke<YtState>("ytmusic_state"),
+  open: () => report(invoke("ytmusic_open")),
+  control: (action: string) => report(invoke("ytmusic_control", { action })),
+};
+
+export const sysmedia = {
+  state: () => invoke<SysMedia>("sysmedia_state"),
+  control: (action: "toggle" | "next" | "prev" | "seek", value?: number) => report(invoke("sysmedia_control", { action, value })),
+};
+
+function useEventState<T>(load: () => Promise<T>, event: string) {
+  const [state, setState] = useState<T | null>(null);
+  useEffect(() => {
+    load().then(setState);
+    const un = listen<T>(event, (e) => setState(e.payload));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  return state;
+}
+
+export const useYouTube = () => useEventState(youtube.state, "ytm-state");
+export const useSysMedia = () => useEventState(sysmedia.state, "sys-media");
+
+/** "Spotify.exe" / "308046B0AF4A39CB" / "Chrome" -> lesbarer Name */
+export function appLabel(app: string) {
+  const a = app.toLowerCase();
+  if (a.includes("spotify")) return "Spotify-App";
+  if (a.includes("chrome")) return "Google Chrome";
+  if (a.includes("msedge") || a.includes("microsoftedge")) return "Microsoft Edge";
+  if (a.includes("firefox") || a === "308046b0af4a39cb") return "Firefox";
+  if (a.includes("opera")) return "Opera";
+  if (a.includes("brave")) return "Brave";
+  if (a.includes("youtube")) return "YouTube Music";
+  if (a.includes("vlc")) return "VLC";
+  if (a.includes("zune") || a.includes("media")) return "Medienwiedergabe";
+  return app.replace(/\.exe$/i, "") || "Unbekannte App";
+}
+
 export function useLocalPlayer() {
   const [state, setState] = useState<LocalState | null>(null);
   useEffect(() => {
@@ -131,44 +194,91 @@ export interface NowPlaying {
 export function useNowPlaying(): NowPlaying | null {
   const l = useLocalPlayer();
   const s = useSpotify();
-  const localActive = l?.track && (l.playing || !s?.playing);
-  if (l?.track && localActive) {
-    return {
-      source: "local",
-      title: l.track.title,
-      artist: l.track.artist || l.track.album,
-      cover: l.cover,
-      coverIsUrl: false,
-      playing: l.playing,
-      position: l.position,
-      duration: l.duration,
-      volume: l.volume,
-      toggle: local.toggle,
-      next: local.next,
-      prev: local.prev,
-      seek: local.seek,
-      setVolume: local.volume,
-    };
-  }
-  if (s?.connected && s.title) {
-    return {
-      source: "spotify",
-      title: s.title,
-      artist: s.artist ?? "",
-      cover: s.cover,
-      coverIsUrl: true,
-      playing: s.playing,
-      position: s.progressMs / 1000,
-      duration: s.durationMs / 1000,
-      volume: null,
-      toggle: () => spotify.control(s.playing ? "pause" : "play"),
-      next: () => spotify.control("next"),
-      prev: () => spotify.control("previous"),
-      seek: null,
-      setVolume: null,
-    };
-  }
-  return null;
+  const y = useYouTube();
+  const sys = useSysMedia();
+
+  const fromLocal = (): NowPlaying | null =>
+    l?.track
+      ? {
+          source: "local",
+          title: l.track.title,
+          artist: l.track.artist || l.track.album,
+          cover: l.cover,
+          coverIsUrl: false,
+          playing: l.playing,
+          position: l.position,
+          duration: l.duration,
+          volume: l.volume,
+          toggle: local.toggle,
+          next: local.next,
+          prev: local.prev,
+          seek: local.seek,
+          setVolume: local.volume,
+        }
+      : null;
+  const fromYt = (): NowPlaying | null =>
+    y?.open && y.title
+      ? {
+          source: "youtube",
+          title: y.title,
+          artist: y.artist,
+          cover: y.cover || null,
+          coverIsUrl: true,
+          playing: y.playing,
+          position: y.position,
+          duration: y.duration,
+          volume: null,
+          toggle: () => youtube.control("toggle"),
+          next: () => youtube.control("next"),
+          prev: () => youtube.control("prev"),
+          seek: (t: number) => youtube.control(`seek:${t.toFixed(1)}`),
+          setVolume: null,
+        }
+      : null;
+  const fromSpotify = (): NowPlaying | null =>
+    s?.connected && s.title
+      ? {
+          source: "spotify",
+          title: s.title,
+          artist: s.artist ?? "",
+          cover: s.cover,
+          coverIsUrl: true,
+          playing: s.playing,
+          position: s.progressMs / 1000,
+          duration: s.durationMs / 1000,
+          volume: null,
+          toggle: () => spotify.control(s.playing ? "pause" : "play"),
+          next: () => spotify.control("next"),
+          prev: () => spotify.control("previous"),
+          seek: null,
+          setVolume: null,
+        }
+      : null;
+  // Die eigene YouTube-Music-Sitzung nicht doppelt als "andere App" zeigen
+  const sysIsOwn = !!y?.open && !!sys?.title && sys.title === y.title;
+  const fromSys = (): NowPlaying | null =>
+    sys?.title && !sysIsOwn
+      ? {
+          source: "system",
+          title: sys.title,
+          artist: sys.artist ? `${sys.artist} · ${appLabel(sys.app)}` : appLabel(sys.app),
+          cover: sys.cover,
+          coverIsUrl: false,
+          playing: sys.playing,
+          position: sys.position,
+          duration: sys.duration,
+          volume: null,
+          toggle: () => sysmedia.control("toggle"),
+          next: () => sysmedia.control("next"),
+          prev: () => sysmedia.control("prev"),
+          seek: sys.duration > 0 ? (t: number) => sysmedia.control("seek", t) : null,
+          setVolume: null,
+        }
+      : null;
+
+  const all = [fromLocal(), fromYt(), fromSpotify(), fromSys()].filter(Boolean) as NowPlaying[];
+  // Was gerade spielt, hat Vorrang; sonst in obiger Reihenfolge
+  return all.find((n) => n.playing) ?? all[0] ?? null;
 }
 
 export function formatTime(sec: number) {

@@ -11,7 +11,7 @@ export function MusicTile() {
         <Cover src={null} size={96} />
         <div className="music-meta">
           <div className="music-title">Nichts wird abgespielt</div>
-          <div className="tile-note">Klick hier, um einen Musikordner zu wählen oder Spotify zu verbinden.</div>
+          <div className="tile-note">Klick hier für deine Musik: lokaler Ordner, Spotify oder YouTube Music.</div>
         </div>
       </div>
     );
