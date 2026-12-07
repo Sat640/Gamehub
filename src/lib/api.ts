@@ -6,6 +6,7 @@ export interface Settings {
   startMinimized: boolean;
   closeToTray: boolean;
   videoEncoder: "" | "nvenc" | "amf" | "qsv" | "x264";
+  overlayHotkey: string;
 }
 
 export interface Gpu {
@@ -29,6 +30,10 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   getSystemInfo: () => invoke<SystemInfo>("get_system_info"),
   getSettingsPath: () => invoke<string>("get_settings_path"),
+  suspendHotkeys: (suspended: boolean) => invoke<void>("suspend_hotkeys", { suspended }),
+  hideOverlay: () => invoke<void>("hide_overlay"),
+  openMainWindow: () => invoke<void>("open_main_window"),
+  openWidgetWindow: (id: string, title: string) => invoke<void>("open_widget_window", { id, title }),
 };
 
 export const encoderLabel: Record<SystemInfo["recommendedEncoder"], string> = {

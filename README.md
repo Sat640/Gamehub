@@ -7,7 +7,7 @@ Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
 
 | Etappe | Inhalt | Status |
 |---|---|---|
-| 1 | Grundgerüst: Fenster, Seitenleiste, Tray, Autostart, Einstellungen | fertig |
+| 1 | Grundgerüst: Kachel-Übersicht, Overlay, Tray, Autostart, Einstellungen | fertig |
 | 2 | Spiele-Bibliothek | offen |
 | 3 | Programme, Discord, Musik | offen |
 | 4 | Clipping (Replay-Puffer) | offen |
@@ -77,12 +77,15 @@ Die Installer liegen danach in `src-tauri\target\release\bundle\` (`nsis\*.exe` 
 
 ```
 src/                 Oberfläche (React)
-  components/        Titelleiste, Seitenleiste, Schalter
-  pages/             Die einzelnen Bereiche
+  apps/              Hauptfenster, Overlay, abgelöstes Fenster
+  components/        Übersicht, große Ansicht, Titelleiste, Einstellungen
+  widgets/           Die Bereiche (Kachel + Detail-Ansicht)
   lib/api.ts         Aufrufe an die Rust-Seite
 src-tauri/           Rust-Teil
   src/lib.rs         Start, Fenster-Verhalten, Befehle
   src/tray.rs        Symbol im Infobereich
+  src/overlay.rs     Overlay über dem Spiel
+  src/hotkeys.rs     Globale Tastenkombinationen
   src/settings.rs    Einstellungen (JSON)
   src/sysinfo.rs     Windows-Version, Grafikkarte, Encoder-Wahl
 tools/               Hilfsskripte
@@ -93,6 +96,11 @@ tools/               Hilfsskripte
 Gespeichert in `%APPDATA%\GameHub\settings.json`. Die Datei kann man löschen, dann gelten wieder die Standardwerte.
 
 ## Verhalten
+
+- **Übersicht:** Alle Bereiche als Kacheln auf einem Bildschirm. Klick auf eine Kachel öffnet sie groß.
+  Der Knopf oben rechts in der großen Ansicht löst sie als eigenes kleines Fenster ab (bleibt im Vordergrund, abschaltbar über die Pinnnadel).
+- **Overlay:** `Alt+G` (änderbar) zeigt die Übersicht über dem Spiel. `Esc`, `Alt+G` oder ein Klick ins Leere schließt es,
+  danach ist das Spiel wieder im Vordergrund. Geht bei Spielen im Fenster- oder randlosen Modus, nicht bei exklusivem Vollbild.
 
 - **X-Button** versteckt das Fenster im Infobereich (abschaltbar). Beenden über Rechtsklick auf das Symbol → „Beenden".
 - **Mit Windows starten** trägt GameHub in den Autostart ein (sichtbar im Task-Manager unter „Autostart").

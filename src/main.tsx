@@ -1,6 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { MainApp } from "./apps/MainApp";
+import { OverlayApp } from "./apps/OverlayApp";
+import { WidgetApp } from "./apps/WidgetApp";
 import "./styles.css";
 
 // Rechtsklick-Menü des Browsers ausblenden (außer in Textfeldern), damit es sich wie eine App anfühlt
@@ -9,8 +12,9 @@ document.addEventListener("contextmenu", (e) => {
   if (!t.closest("input, textarea")) e.preventDefault();
 });
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// Alle Fenster laden dieselbe Seite. Am Fensternamen erkennen wir, was angezeigt wird.
+const label = getCurrentWindow().label;
+const root =
+  label === "overlay" ? <OverlayApp /> : label.startsWith("widget-") ? <WidgetApp id={label.slice(7)} /> : <MainApp />;
+
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(<React.StrictMode>{root}</React.StrictMode>);

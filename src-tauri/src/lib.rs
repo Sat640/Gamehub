@@ -1,14 +1,19 @@
+mod hotkeys;
+mod overlay;
 mod settings;
 mod sysinfo;
 mod tray;
 
 use settings::{Settings, SettingsState};
-use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 /// Dieses Argument hängt Windows beim Autostart an. So wissen wir,
 /// ob die App vom Benutzer oder automatisch gestartet wurde.
 const AUTOSTART_ARG: &str = "--autostart";
+
+/// Bereiche, die man als eigenes kleines Fenster ablösen kann.
+const DETACHABLE: &[&str] = &["games", "music", "discord", "programs", "clips"];
 
 #[tauri::command]
 fn get_settings(app: AppHandle, state: State<SettingsState>) -> Settings {
@@ -22,11 +27,17 @@ fn get_settings(app: AppHandle, state: State<SettingsState>) -> Settings {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, state: State<SettingsState>, mut settings: Settings) -> Result<Settings, String> {
+    let current = state.0.lock().unwrap().clone();
     // Erkannten Encoder nicht mit einem leeren Wert aus der Oberfläche überschreiben
     if settings.video_encoder.is_empty() {
-        settings.video_encoder = state.0.lock().unwrap().video_encoder.clone();
+        settings.video_encoder = current.video_encoder.clone();
     }
-    apply_autostart(&app, settings.autostart)?;
+    if settings.autostart != current.autostart {
+        apply_autostart(&app, settings.autostart)?;
+    }
+    if settings.overlay_hotkey != current.overlay_hotkey {
+        hotkeys::set_overlay(&app, &settings.overlay_hotkey)?;
+    }
     settings::save(&settings)?;
     *state.0.lock().unwrap() = settings.clone();
     Ok(settings)
@@ -40,6 +51,49 @@ fn get_system_info() -> sysinfo::SystemInfo {
 #[tauri::command]
 fn get_settings_path() -> String {
     settings::settings_file().to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+fn suspend_hotkeys(app: AppHandle, suspended: bool) {
+    hotkeys::suspend(&app, suspended);
+}
+
+#[tauri::command]
+fn hide_overlay(app: AppHandle) {
+    overlay::hide(&app, true);
+}
+
+#[tauri::command]
+fn open_main_window(app: AppHandle) {
+    overlay::hide(&app, false);
+    tray::show_main_window(&app);
+}
+
+/// Öffnet einen Bereich als eigenes kleines Fenster (oder holt es nach vorne).
+/// `async`, weil Fenster unter Windows nicht in synchronen Befehlen erstellt werden dürfen.
+#[tauri::command]
+async fn open_widget_window(app: AppHandle, id: String, title: String) -> Result<(), String> {
+    if !DETACHABLE.contains(&id.as_str()) {
+        return Err(format!("Unbekannter Bereich: {id}"));
+    }
+    overlay::hide(&app, false);
+    let label = format!("widget-{id}");
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+        .title(format!("{title} – GameHub"))
+        .inner_size(460.0, 560.0)
+        .min_inner_size(320.0, 260.0)
+        .decorations(false)
+        .always_on_top(true)
+        .background_color(tauri::window::Color(17, 18, 20, 255))
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
@@ -71,10 +125,22 @@ pub fn run() {
             Some(vec![AUTOSTART_ARG]),
         ))
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| hotkeys::handle(app, shortcut, event))
+                .build(),
+        )
         .manage(SettingsState(std::sync::Mutex::new(loaded.clone())))
+        .manage(hotkeys::HotkeyState::default())
+        .manage(overlay::OverlayState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             tray::create(&handle)?;
+            overlay::create(&handle)?;
+
+            if let Err(e) = hotkeys::set_overlay(&handle, &loaded.overlay_hotkey) {
+                log::warn!("{e}");
+            }
 
             // Liegt die .exe inzwischen woanders, den Autostart-Eintrag auffrischen.
             if loaded.autostart {
@@ -104,22 +170,40 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let state = window.app_handle().state::<SettingsState>();
-                let to_tray = state.0.lock().unwrap().close_to_tray;
-                if to_tray {
-                    api.prevent_close();
-                    let _ = window.hide();
-                } else {
-                    window.app_handle().exit(0);
+            let app = window.app_handle();
+            match (window.label(), event) {
+                ("main", WindowEvent::CloseRequested { api, .. }) => {
+                    let to_tray = app.state::<SettingsState>().0.lock().unwrap().close_to_tray;
+                    if to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        app.exit(0);
+                    }
                 }
+                // Das Overlay soll nie geschlossen, nur versteckt werden
+                (overlay::LABEL, WindowEvent::CloseRequested { api, .. }) => {
+                    api.prevent_close();
+                    overlay::hide(app, true);
+                }
+                // Alt+Tab o. Ä. aus dem Overlay heraus -> Overlay ausblenden
+                (overlay::LABEL, WindowEvent::Focused(false)) => {
+                    if overlay::is_visible(app) {
+                        overlay::hide(app, false);
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
             save_settings,
             get_system_info,
-            get_settings_path
+            get_settings_path,
+            suspend_hotkeys,
+            hide_overlay,
+            open_main_window,
+            open_widget_window
         ])
         .run(tauri::generate_context!())
         .expect("GameHub konnte nicht gestartet werden");

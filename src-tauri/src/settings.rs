@@ -20,6 +20,8 @@ pub struct Settings {
     /// Video-Encoder für Clips: "nvenc" | "amf" | "qsv" | "x264".
     /// Leer = noch nicht erkannt -> wird beim ersten Start automatisch gesetzt.
     pub video_encoder: String,
+    /// Tastenkombination für das Overlay, z. B. "Alt+G". Leer = aus.
+    pub overlay_hotkey: String,
 }
 
 impl Default for Settings {
@@ -29,6 +31,7 @@ impl Default for Settings {
             start_minimized: true,
             close_to_tray: true,
             video_encoder: String::new(),
+            overlay_hotkey: "Alt+G".into(),
         }
     }
 }

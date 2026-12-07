@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
 import { api, encoderLabel, type Settings, type SystemInfo } from "../lib/api";
-import { Toggle } from "../components/Toggle";
+import { Toggle } from "./Toggle";
+import { HotkeyInput } from "./HotkeyInput";
 
-export function SettingsPage() {
+export function SettingsView() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [sys, setSys] = useState<SystemInfo | null>(null);
   const [path, setPath] = useState("");
@@ -48,21 +49,21 @@ export function SettingsPage() {
   };
 
   if (!settings) {
-    return (
-      <div className="page">
-        <div className="page-header"><h1>Einstellungen</h1></div>
-        {error && <div className="alert">{error}</div>}
-      </div>
-    );
+    return <div className="settings">{error && <div className="alert">{error}</div>}</div>;
   }
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <h1>Einstellungen</h1>
-      </div>
-
+    <div className="settings">
       {error && <div className="alert">{error}</div>}
+
+      <Section title="Overlay">
+        <Row
+          label="Overlay öffnen"
+          hint="Zeigt die Übersicht über dem Spiel. Klappt bei Spielen im Fenster- oder randlosen Modus, nicht bei exklusivem Vollbild."
+        >
+          <HotkeyInput value={settings.overlayHotkey} onChange={(v) => update({ overlayHotkey: v })} />
+        </Row>
+      </Section>
 
       <Section title="Start">
         <Row label="Mit Windows starten" hint="GameHub startet automatisch, wenn du dich anmeldest.">
