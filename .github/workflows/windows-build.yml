@@ -1,0 +1,66 @@
+# Baut GameHub bei jedem Push auf einem Windows-Rechner von GitHub
+# und stellt die fertigen Dateien unter "Releases" -> "Neuester Build" bereit.
+name: Windows-Build
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: App und Installer bauen
+        run: npx tauri build
+
+      - name: Dateien einsammeln
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*.exe out/
+          Copy-Item src-tauri/target/release/bundle/msi/*.msi out/
+          Copy-Item src-tauri/target/release/gamehub.exe out/GameHub-portable.exe
+          Get-ChildItem out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameHub-Windows
+          path: out/*
+
+      - name: Als "Neuester Build" veröffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-build --cleanup-tag --yes 2>$null
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $notes = "Automatisch gebaut aus Branch ${{ github.ref_name }}, Commit $sha.`n`n" +
+                   "**GameHub_..._x64-setup.exe** = Installer (empfohlen)`n" +
+                   "**GameHub-portable.exe** = ohne Installation starten"
+          gh release create latest-build out/* --prerelease --target "${{ github.sha }}" `
+            --title "Neuester Build ($sha)" --notes "$notes"

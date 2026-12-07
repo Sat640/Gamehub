@@ -14,7 +14,20 @@ Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
 | 5 | Clips-Galerie und Editor | offen |
 | 6 | Cloud | offen |
 
-## Voraussetzungen (einmalig)
+## Fertige App herunterladen (ohne etwas zu installieren)
+
+GitHub baut die App bei jeder Änderung automatisch auf einem Windows-Rechner
+(Datei `.github/workflows/windows-build.yml`, dauert ca. 10–15 Minuten).
+
+Download: **https://github.com/Sat640/Gamehub/releases/tag/latest-build**
+
+- `GameHub_…_x64-setup.exe` – Installer (empfohlen)
+- `GameHub-portable.exe` – startet ohne Installation
+
+Da die App nicht signiert ist, warnt Windows beim ersten Start („Der Computer wurde durch Windows geschützt").
+Dann auf **Weitere Informationen** → **Trotzdem ausführen** klicken.
+
+## Selbst bauen: Voraussetzungen (einmalig)
 
 In **PowerShell** (Startmenü → „PowerShell" tippen) nacheinander ausführen:
 
