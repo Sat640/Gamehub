@@ -1,0 +1,126 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { getVersion } from "@tauri-apps/api/app";
+import { api, encoderLabel, type Settings, type SystemInfo } from "../lib/api";
+import { Toggle } from "../components/Toggle";
+
+export function SettingsPage() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [sys, setSys] = useState<SystemInfo | null>(null);
+  const [path, setPath] = useState("");
+  const [version, setVersion] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getSettings().then(setSettings).catch((e) => setError(String(e)));
+    api.getSystemInfo().then(setSys).catch(() => {});
+    api.getSettingsPath().then(setPath);
+    getVersion().then(setVersion);
+  }, []);
+
+  // Jede Änderung wird sofort gespeichert
+  const update = async (patch: Partial<Settings>) => {
+    if (!settings) return;
+    const prev = settings;
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    setError(null);
+    try {
+      setSettings(await api.saveSettings(next));
+    } catch (e) {
+      setSettings(prev);
+      setError(String(e));
+    }
+  };
+
+  if (!settings) {
+    return (
+      <div className="page">
+        <div className="page-header"><h1>Einstellungen</h1></div>
+        {error && <div className="alert">{error}</div>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <h1>Einstellungen</h1>
+      </div>
+
+      {error && <div className="alert">{error}</div>}
+
+      <Section title="Start">
+        <Row label="Mit Windows starten" hint="GameHub startet automatisch, wenn du dich anmeldest.">
+          <Toggle checked={settings.autostart} onChange={(v) => update({ autostart: v })} />
+        </Row>
+        <Row
+          label="Minimiert starten"
+          hint="Beim automatischen Start nur das Symbol im Infobereich zeigen, kein Fenster."
+        >
+          <Toggle
+            checked={settings.startMinimized}
+            disabled={!settings.autostart}
+            onChange={(v) => update({ startMinimized: v })}
+          />
+        </Row>
+        <Row label="Schließen minimiert in den Infobereich" hint="Das X beendet GameHub nicht. Beenden über das Symbol unten rechts.">
+          <Toggle checked={settings.closeToTray} onChange={(v) => update({ closeToTray: v })} />
+        </Row>
+      </Section>
+
+      <Section title="System">
+        <Row label="Windows">
+          <span className="value">{sys ? `${sys.osName} · Build ${sys.osBuildFull}` : "…"}</span>
+        </Row>
+        <Row label="Grafikkarte">
+          <span className="value">
+            {sys ? (sys.gpus.length ? sys.gpus.map((g) => g.name).join(", ") : "nicht erkannt") : "…"}
+          </span>
+        </Row>
+        <Row label="Video-Encoder für Clips">
+          <span className="value">{sys ? encoderLabel[sys.recommendedEncoder] : "…"}</span>
+        </Row>
+        <Row label="Discord-Ton getrennt aufnehmen" hint="Benötigt Windows 10 Build 20348 oder Windows 11.">
+          {sys && (
+            <span className={"badge " + (sys.processLoopbackSupported ? "ok" : "warn")}>
+              {sys.processLoopbackSupported ? "unterstützt" : "nicht unterstützt"}
+            </span>
+          )}
+        </Row>
+      </Section>
+
+      <Section title="Info">
+        <Row label="Version">
+          <span className="value">{version}</span>
+        </Row>
+        <Row label="Einstellungsdatei" hint={path}>
+          <button className="btn" onClick={() => revealItemInDir(path).catch((e) => setError(String(e)))}>
+            Im Explorer zeigen
+          </button>
+        </Row>
+      </Section>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="section">
+      <h2>{title}</h2>
+      <div className="rows">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children?: ReactNode }) {
+  return (
+    <div className="row">
+      <div className="row-text">
+        <div className="row-label">{label}</div>
+        {hint && <div className="row-hint">{hint}</div>}
+      </div>
+      <div className="row-control">{children}</div>
+    </div>
+  );
+}

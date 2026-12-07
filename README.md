@@ -1,0 +1,87 @@
+# GameHub
+
+Windows-Desktop-App für Spiele, Musik, Discord, Programme und Clips.
+Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
+
+## Stand
+
+| Etappe | Inhalt | Status |
+|---|---|---|
+| 1 | Grundgerüst: Fenster, Seitenleiste, Tray, Autostart, Einstellungen | fertig |
+| 2 | Spiele-Bibliothek | offen |
+| 3 | Programme, Discord, Musik | offen |
+| 4 | Clipping (Replay-Puffer) | offen |
+| 5 | Clips-Galerie und Editor | offen |
+| 6 | Cloud | offen |
+
+## Voraussetzungen (einmalig)
+
+In **PowerShell** (Startmenü → „PowerShell" tippen) nacheinander ausführen:
+
+```powershell
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id Rustlang.Rustup -e
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Danach PowerShell **schließen und neu öffnen** und:
+
+```powershell
+rustup default stable-msvc
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+WebView2 ist bei Windows 10/11 normalerweise schon dabei. Falls nicht:
+`winget install --id Microsoft.EdgeWebView2Runtime -e`
+
+Prüfen, ob alles da ist:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\check-umgebung.ps1
+```
+
+## Starten (Entwicklung)
+
+```powershell
+cd $HOME\Documents\gamehub
+npm install
+npm run tauri dev
+```
+
+Der erste Start dauert einige Minuten (Rust kompiliert alles einmal). Danach geht es schnell.
+Änderungen an der Oberfläche (`src/`) erscheinen sofort, Änderungen an Rust (`src-tauri/`) starten die App neu.
+
+## Installer bauen
+
+```powershell
+npm run tauri build
+```
+
+Die Installer liegen danach in `src-tauri\target\release\bundle\` (`nsis\*.exe` und `msi\*.msi`).
+
+## Ordner
+
+```
+src/                 Oberfläche (React)
+  components/        Titelleiste, Seitenleiste, Schalter
+  pages/             Die einzelnen Bereiche
+  lib/api.ts         Aufrufe an die Rust-Seite
+src-tauri/           Rust-Teil
+  src/lib.rs         Start, Fenster-Verhalten, Befehle
+  src/tray.rs        Symbol im Infobereich
+  src/settings.rs    Einstellungen (JSON)
+  src/sysinfo.rs     Windows-Version, Grafikkarte, Encoder-Wahl
+tools/               Hilfsskripte
+```
+
+## Einstellungen
+
+Gespeichert in `%APPDATA%\GameHub\settings.json`. Die Datei kann man löschen, dann gelten wieder die Standardwerte.
+
+## Verhalten
+
+- **X-Button** versteckt das Fenster im Infobereich (abschaltbar). Beenden über Rechtsklick auf das Symbol → „Beenden".
+- **Mit Windows starten** trägt GameHub in den Autostart ein (sichtbar im Task-Manager unter „Autostart").
+- **Minimiert starten** gilt nur beim automatischen Start mit Windows. Startest du GameHub selbst, erscheint immer das Fenster.
+- Startet man GameHub ein zweites Mal, wird das schon laufende Fenster nach vorne geholt.
