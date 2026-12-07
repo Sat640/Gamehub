@@ -11,7 +11,7 @@ Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
 | 2 | Spiele-Bibliothek | fertig |
 | 3 | Programme, Discord, Musik | fertig |
 | 4 | Clipping (Replay-Puffer) | fertig (Test auf echter Hardware steht aus) |
-| 5 | Clips-Galerie und Editor | offen |
+| 5 | Clips-Galerie und Editor | fertig |
 | 6 | Cloud | offen |
 
 ## Fertige App herunterladen (ohne etwas zu installieren)
@@ -135,6 +135,26 @@ Gespeichert in `%APPDATA%\GameHub\settings.json`. Die Datei kann man löschen, d
   in `Videos\GameHub` (änderbar). Dateiname: Datum, Uhrzeit und erkanntes Spiel.
 - **FFmpeg** wird beim Bauen automatisch heruntergeladen (GPL-Build von BtbN/FFmpeg-Builds) und als `ffmpeg.exe`
   neben GameHub installiert. Für lokales Bauen: `tools\get-ffmpeg.ps1` ausführen.
+
+## Clip-Galerie und Editor
+
+- Clips → Reiter **Galerie**: alle Clips mit Vorschaubild, Länge, Datum und Spiel. Rechtsklick: Umbenennen, Im Explorer zeigen,
+  Löschen (Papierkorb).
+- Klick auf einen Clip öffnet den **Editor** (eigenes Fenster): Vorschau, Zeitleiste mit Start/Ende (Tasten I/O),
+  jede Tonspur mit Wellenform, Lautstärke (0–200 %), Stumm, Bass und Höhen.
+- **Export** nach `Clip-Ordner\Exporte`: MP4 (Spuren gemischt, zum Teilen) oder MKV (Spuren getrennt), Qualität wählbar.
+
+## Aussehen anpassen
+
+Pinsel-Symbol oben rechts: Hintergrund (Vorlagen oder eigenes Bild, mit Abdunkeln/Unschärfe), Akzentfarbe,
+Deckkraft der Kacheln, Banner ein/aus, Kacheln ein/aus, Breite und Reihenfolge.
+
+## YouTube Music und andere Apps
+
+- **YouTube Music:** öffnet music.youtube.com in einem eigenen Fenster (Anmeldung bleibt gespeichert). Steuerung über
+  GameHub, Mini-Player und Overlay. Schließen versteckt das Fenster nur, die Musik läuft weiter.
+- **Andere Apps:** Über die Windows-Mediensteuerung zeigt und steuert GameHub, was in anderen Apps läuft
+  (Browser, Spotify-App usw.).
 
 ## Verhalten
 
