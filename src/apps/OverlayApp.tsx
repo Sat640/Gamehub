@@ -6,6 +6,7 @@ import { Toaster } from "../components/Toaster";
 import { Clock, LogoMark } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
+import { MiniPlayer } from "../widgets/music/MiniPlayer";
 
 // Overlay über dem Spiel. Das Fenster selbst ist durchsichtig,
 // der dunkle Hintergrund kommt von .overlay-root.
@@ -76,6 +77,7 @@ export function OverlayApp() {
       >
         <Dashboard onOpen={setOpen} />
       </div>
+      <MiniPlayer onOpen={() => setOpen("music")} />
       <OpenPanel open={open} onClose={() => setOpen(null)} />
       <Toaster />
     </div>

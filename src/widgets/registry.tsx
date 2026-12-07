@@ -2,9 +2,13 @@
 // Jeder Bereich hat eine kompakte Kachel für die Übersicht und eine Detail-Ansicht,
 // die groß aufgeht oder als eigenes Fenster abgelöst werden kann.
 import type { ComponentType } from "react";
+import { AppWindow, Clapperboard, Gamepad2, MessagesSquare, Music2 } from "lucide-react";
 import { GamesTile } from "./games/GamesTile";
 import { GamesPanel } from "./games/GamesPanel";
-import { AppWindow, Clapperboard, Gamepad2, MessagesSquare, Music2, Play, SkipBack, SkipForward } from "lucide-react";
+import { MusicTile } from "./music/MusicTile";
+import { MusicPanel } from "./music/MusicPanel";
+import { DiscordPanel, DiscordTile } from "./discord/Discord";
+import { ProgramsPanel, ProgramsTile } from "./programs/Programs";
 
 export type WidgetId = "games" | "music" | "discord" | "programs" | "clips";
 
@@ -18,7 +22,7 @@ export interface WidgetDef {
   Panel: ComponentType;
 }
 
-/* ---------- Clips ---------- */
+/* ---------- Clips (Etappe 4) ---------- */
 function ClipsTile() {
   return (
     <div className="tile-stack">
@@ -41,96 +45,12 @@ function ClipsTile() {
 
 function ClipsPanel() {
   return (
-    <Planned
-      stage={4}
-      items={[
-        "Die letzten 15–120 Sekunden dauerhaft im Hintergrund puffern",
-        "Clip per Hotkey speichern, mit getrennten Tonspuren (Mikrofon, Discord, PC-Ton)",
-        "Galerie und Editor zum Schneiden (Etappe 5)",
-      ]}
-    />
-  );
-}
-
-/* ---------- Musik ---------- */
-function MusicTile() {
-  return (
-    <div className="tile-music">
-      <div className="album-slot" />
-      <div className="music-meta">
-        <div className="music-title">Nichts wird abgespielt</div>
-        <div className="tile-note">Lokale Musik und Spotify ab Etappe 3</div>
-        <div className="music-controls">
-          <button className="icon-btn" disabled><SkipBack size={15} /></button>
-          <button className="icon-btn" disabled><Play size={15} /></button>
-          <button className="icon-btn" disabled><SkipForward size={15} /></button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MusicPanel() {
-  return (
-    <Planned
-      stage={3}
-      items={[
-        "Musikordner abspielen (mp3, flac, ogg) mit Playlist und Lautstärke",
-        "Spotify steuern: aktueller Song mit Cover, Play/Pause, Weiter",
-        "Mini-Player, der überall sichtbar bleibt",
-      ]}
-    />
-  );
-}
-
-/* ---------- Discord ---------- */
-function DiscordTile() {
-  return (
-    <div className="tile-stack">
-      <div className="status-line">
-        <span className="dot" />
-        <span>Status unbekannt</span>
-      </div>
-      <p className="tile-note">Anzeige und Start-Knopf kommen in Etappe 3.</p>
-    </div>
-  );
-}
-
-function DiscordPanel() {
-  return <Planned stage={3} items={["Anzeigen, ob Discord läuft", "Discord mit einem Klick starten"]} />;
-}
-
-/* ---------- Programme ---------- */
-function ProgramsTile() {
-  return (
-    <div className="tile-stack">
-      <div className="app-row">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="app-slot" />
-        ))}
-      </div>
-      <p className="tile-note">Schnellstart-Leiste kommt in Etappe 3.</p>
-    </div>
-  );
-}
-
-function ProgramsPanel() {
-  return (
-    <Planned
-      stage={3}
-      items={["Eigene Programme hinzufügen (Name, Pfad, Symbol aus der .exe)", "Mit einem Klick starten"]}
-    />
-  );
-}
-
-function Planned({ stage, items }: { stage: number; items: string[] }) {
-  return (
     <div className="planned">
-      <p className="muted">Dieser Bereich wird in Etappe {stage} gebaut. Geplant:</p>
+      <p className="muted">Dieser Bereich wird in Etappe 4 gebaut. Geplant:</p>
       <ul>
-        {items.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
+        <li>Die letzten 15–120 Sekunden dauerhaft im Hintergrund puffern</li>
+        <li>Clip per Hotkey speichern, mit getrennten Tonspuren (Mikrofon, Discord, PC-Ton)</li>
+        <li>Galerie und Editor zum Schneiden (Etappe 5)</li>
       </ul>
     </div>
   );

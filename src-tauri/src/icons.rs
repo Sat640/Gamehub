@@ -5,8 +5,24 @@ use std::path::Path;
 
 #[cfg(windows)]
 pub fn extract_exe_icon(exe: &Path, out_png: &Path, size: u32) -> Result<(), String> {
-    use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
+
+    let wide: Vec<u16> = exe.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+
+    // Die Shell-Funktionen brauchen COM im aktuellen Thread
+    let com = unsafe {
+        windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED)
+    };
+    let result = unsafe { extract(&wide, out_png, size) };
+    if com.is_ok() {
+        unsafe { windows::Win32::System::Com::CoUninitialize() };
+    }
+    result
+}
+
+#[cfg(windows)]
+unsafe fn extract(wide: &[u16], out_png: &Path, size: u32) -> Result<(), String> {
+    use std::ffi::c_void;
     use windows::core::PCWSTR;
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
@@ -14,8 +30,6 @@ pub fn extract_exe_icon(exe: &Path, out_png: &Path, size: u32) -> Result<(), Str
     };
     use windows::Win32::UI::Shell::SHDefExtractIconW;
     use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
-
-    let wide: Vec<u16> = exe.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
 
     unsafe {
         let mut hicon = HICON::default();

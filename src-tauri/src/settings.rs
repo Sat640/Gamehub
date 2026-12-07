@@ -22,6 +22,12 @@ pub struct Settings {
     pub video_encoder: String,
     /// Tastenkombination für das Overlay, z. B. "Alt+G". Leer = aus.
     pub overlay_hotkey: String,
+    /// Ordner mit lokaler Musik
+    pub music_folder: String,
+    /// Lautstärke des lokalen Players, 0.0 bis 1.0
+    pub music_volume: f32,
+    /// Client-ID der eigenen Spotify-App (developer.spotify.com)
+    pub spotify_client_id: String,
 }
 
 impl Default for Settings {
@@ -32,6 +38,9 @@ impl Default for Settings {
             close_to_tray: true,
             video_encoder: String::new(),
             overlay_hotkey: "Alt+G".into(),
+            music_folder: String::new(),
+            music_volume: 0.6,
+            spotify_client_id: String::new(),
         }
     }
 }

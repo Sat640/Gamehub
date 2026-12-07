@@ -7,6 +7,9 @@ export interface Settings {
   closeToTray: boolean;
   videoEncoder: "" | "nvenc" | "amf" | "qsv" | "x264";
   overlayHotkey: string;
+  musicFolder: string;
+  musicVolume: number;
+  spotifyClientId: string;
 }
 
 export interface Gpu {

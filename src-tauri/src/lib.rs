@@ -1,6 +1,11 @@
+mod discord;
 mod games;
 mod hotkeys;
 mod icons;
+mod music;
+mod process;
+mod programs;
+mod shell;
 mod overlay;
 mod settings;
 mod sysinfo;
@@ -138,6 +143,10 @@ pub fn run() {
         .manage(hotkeys::HotkeyState::default())
         .manage(overlay::OverlayState::default())
         .manage(games::library::LibraryState::default())
+        .manage(programs::ProgramsState::default())
+        .manage(discord::DiscordState::default())
+        .manage(music::local::LocalPlayer::default())
+        .manage(music::spotify::Spotify::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             tray::create(&handle)?;
@@ -146,6 +155,11 @@ pub fn run() {
             let scope = app.asset_protocol_scope();
             let _ = scope.allow_directory(games::library::covers_dir(), true);
             let _ = scope.allow_directory(games::library::icons_dir(), true);
+            let _ = scope.allow_directory(music::local::music_dir(), true);
+
+            discord::start_watcher(handle.clone());
+            music::local::init(&handle);
+            music::spotify::init(&handle);
 
             overlay::create(&handle)?;
 
@@ -224,7 +238,25 @@ pub fn run() {
             games::library::add_manual_game,
             games::library::remove_manual_game,
             games::library::set_custom_cover,
-            games::library::reset_cover
+            games::library::reset_cover,
+            programs::get_programs,
+            programs::add_program,
+            programs::update_program,
+            programs::remove_program,
+            programs::move_program,
+            programs::launch_program,
+            discord::get_discord_status,
+            discord::start_discord,
+            music::local::local_get_state,
+            music::local::local_get_playlist,
+            music::local::local_set_folder,
+            music::local::local_rescan,
+            music::local::local_control,
+            music::spotify::spotify_get_state,
+            music::spotify::spotify_login,
+            music::spotify::spotify_cancel_login,
+            music::spotify::spotify_logout,
+            music::spotify::spotify_control
         ])
         .run(tauri::generate_context!())
         .expect("GameHub konnte nicht gestartet werden");

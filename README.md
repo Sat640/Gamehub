@@ -9,7 +9,7 @@ Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
 |---|---|---|
 | 1 | Grundgerüst: Kachel-Übersicht, Overlay, Tray, Autostart, Einstellungen | fertig |
 | 2 | Spiele-Bibliothek | fertig |
-| 3 | Programme, Discord, Musik | offen |
+| 3 | Programme, Discord, Musik | fertig |
 | 4 | Clipping (Replay-Puffer) | offen |
 | 5 | Clips-Galerie und Editor | offen |
 | 6 | Cloud | offen |
@@ -90,6 +90,10 @@ src-tauri/           Rust-Teil
   src/sysinfo.rs     Windows-Version, Grafikkarte, Encoder-Wahl
   src/icons.rs       Symbol aus einer .exe als PNG
   src/games/         Spiele finden (Steam, Epic, EA, Ubisoft, Riot), Cover, Starten
+  src/music/         Lokaler Player (rodio) und Spotify (Web API, PKCE)
+  src/programs.rs    Schnellstartleiste
+  src/discord.rs     Discord-Status und -Start
+  src/process.rs     Prozessliste
 tools/               Hilfsskripte
 ```
 
@@ -105,6 +109,15 @@ Gespeichert in `%APPDATA%\GameHub\settings.json`. Die Datei kann man löschen, d
 - Cover kommen von der Steam-CDN. Spiele anderer Plattformen werden per Namen im Steam-Shop gesucht.
   Ohne Treffer erscheint ein Platzhalter mit Symbol und Name. Eigenes Cover: Rechtsklick → „Cover ändern".
 - Zwischenspeicher: `%APPDATA%\GameHub\covers` und `icons`. Favoriten usw.: `%APPDATA%\GameHub\library.json`.
+
+## Musik
+
+- **Lokal:** Musikordner wählen (mp3, flac, ogg, wav, mit Unterordnern). Die Wiedergabe läuft in Rust weiter,
+  auch wenn alle Fenster geschlossen sind.
+- **Spotify:** Eigene App im [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) anlegen,
+  Redirect URI `http://127.0.0.1:43821/callback`, Häkchen bei „Web API", Client ID in GameHub eintragen.
+  Steuern geht nur mit Spotify Premium. Die Anmeldung wird verschlüsselt in `%APPDATA%\GameHub\spotify.dat` gespeichert.
+- **Mini-Player:** Leiste unten im Fenster und im Overlay, sobald etwas läuft.
 
 ## Verhalten
 

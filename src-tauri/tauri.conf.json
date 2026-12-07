@@ -30,7 +30,8 @@
         "enable": true,
         "scope": [
           "$DATA/GameHub/covers/**",
-          "$DATA/GameHub/icons/**"
+          "$DATA/GameHub/icons/**",
+          "$DATA/GameHub/music/**"
         ]
       }
     }

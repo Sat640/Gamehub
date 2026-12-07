@@ -4,6 +4,7 @@ import { Toaster } from "../components/Toaster";
 import { Titlebar } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
+import { MiniPlayer } from "../widgets/music/MiniPlayer";
 
 // Das normale GameHub-Fenster.
 export function MainApp() {
@@ -29,6 +30,7 @@ export function MainApp() {
       <main className="content">
         <Dashboard onOpen={setOpen} />
       </main>
+      <MiniPlayer onOpen={() => setOpen("music")} />
       <OpenPanel open={open} onClose={() => setOpen(null)} />
       <Toaster />
     </div>
