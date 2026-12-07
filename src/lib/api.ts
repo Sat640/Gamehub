@@ -5,11 +5,24 @@ export interface Settings {
   autostart: boolean;
   startMinimized: boolean;
   closeToTray: boolean;
-  videoEncoder: "" | "nvenc" | "amf" | "qsv" | "x264";
+  videoEncoder: "" | "auto" | "nvenc" | "amf" | "qsv" | "x264";
   overlayHotkey: string;
   musicFolder: string;
   musicVolume: number;
   spotifyClientId: string;
+  replayEnabled: boolean;
+  replaySeconds: number;
+  clipHotkey: string;
+  clipFolder: string;
+  captureMonitor: string;
+  captureFps: number;
+  captureResolution: string;
+  captureQuality: "high" | "medium" | "low";
+  micEnabled: boolean;
+  micDevice: string;
+  avOffsetMs: number;
+  clipSound: boolean;
+  clipNotification: boolean;
 }
 
 export interface Gpu {

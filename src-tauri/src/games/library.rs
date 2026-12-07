@@ -418,3 +418,29 @@ pub fn reset_cover(app: AppHandle, id: String) -> Result<Vec<Game>, String> {
     start_cover_job(&app);
     Ok(games)
 }
+
+/// Findet das Spiel, zu dem eine laufende .exe gehört (für Clip-Dateinamen)
+pub fn game_for_path(app: &AppHandle, exe: &Path) -> Option<String> {
+    let state = app.state::<LibraryState>();
+    if !state.loaded.load(Ordering::SeqCst) {
+        rebuild(&state);
+    }
+    let exe_l = exe.to_string_lossy().to_lowercase();
+    let games = state.games.lock().unwrap();
+    games
+        .iter()
+        .filter_map(|g| {
+            let exact = g.exe.as_ref().map(|e| e.to_lowercase() == exe_l).unwrap_or(false);
+            let dir = g.install_dir.as_ref().map(|d| d.trim_end_matches(['\\', '/']).to_lowercase());
+            let inside = dir.map(|d| !d.is_empty() && exe_l.starts_with(&(d + "\\"))).unwrap_or(false);
+            if exact {
+                Some((usize::MAX, g.name.clone()))
+            } else if inside {
+                Some((g.install_dir.as_ref().map(|d| d.len()).unwrap_or(0), g.name.clone()))
+            } else {
+                None
+            }
+        })
+        .max_by_key(|(score, _)| *score)
+        .map(|(_, n)| n)
+}

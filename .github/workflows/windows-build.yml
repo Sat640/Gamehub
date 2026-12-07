@@ -35,6 +35,58 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      # FFmpeg (mit NVENC, AMF, Quick Sync und x264) wird neben GameHub mitgeliefert
+      - name: FFmpeg herunterladen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = gh release view latest -R BtbN/FFmpeg-Builds --json assets --jq '.assets[].name'
+          $name = $assets | Where-Object { $_ -match '^ffmpeg-n(\d+)\.(\d+)-latest-win64-gpl-[\d.]+\.zip$' } |
+            Sort-Object { if ($_ -match 'n(\d+)\.(\d+)') { [int]$Matches[1] * 100 + [int]$Matches[2] } } |
+            Select-Object -Last 1
+          if (-not $name) { $name = 'ffmpeg-master-latest-win64-gpl.zip' }
+          Write-Host "Lade $name"
+          gh release download latest -R BtbN/FFmpeg-Builds -p $name -D ffdl
+          Expand-Archive "ffdl/$name" -DestinationPath ffdl/x
+          $exe = Get-ChildItem ffdl/x -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
+          Copy-Item $exe.FullName src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe
+          $ff = "src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe"
+          $ver = (& $ff -hide_banner -version | Select-Object -First 1)
+          $enc = (& $ff -hide_banner -encoders 2>$null | Select-String -Pattern 'h264_nvenc|h264_amf|h264_qsv|libx264 ' | ForEach-Object { ($_ -split '\s+')[2] }) -join ', '
+          $dda = if (& $ff -hide_banner -filters 2>$null | Select-String ' ddagrab ') { 'ja' } else { 'NEIN' }
+          "FFmpeg: $ver`nEncoder: $enc`nddagrab: $dda" | Out-File ffinfo.txt -Encoding utf8
+          Get-Content ffinfo.txt
+
+      # Schnelltest: Ringpuffer-Stücke schreiben, verbinden und mit 3 Tonspuren zu MKV zusammenfügen
+      # (mit Testbild statt Bildschirm, weil der GitHub-Rechner keinen Monitor hat)
+      - name: Schnelltest Clip-Speichern
+        shell: pwsh
+        run: |
+          $ff = "src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe"
+          New-Item -ItemType Directory -Force t | Out-Null
+          & $ff -hide_banner -loglevel warning -f lavfi -i "testsrc2=size=1280x720:rate=60" -t 9 `
+            -vf "setpts=PTS-STARTPTS" -fps_mode passthrough -c:v libx264 -preset veryfast -crf 24 -bf 0 -g 120 `
+            -force_key_frames "expr:gte(t,n_forced*2)" -f segment -segment_time 2 -segment_wrap 8 `
+            -segment_list t/list.csv -segment_list_type csv -segment_list_size 8 -segment_format mpegts `
+            -reset_timestamps 0 -progress t/progress.txt -stats_period 0.2 -nostats -y t/seg%03d.ts
+          if ($LASTEXITCODE -ne 0) { throw "Segmentieren fehlgeschlagen" }
+          Get-Content t/list.csv
+          $files = Get-Content t/list.csv | ForEach-Object { ($_ -split ',')[0] }
+          $out = [System.IO.File]::Create("$PWD/t/video.ts")
+          foreach ($f in $files) { $b = [System.IO.File]::ReadAllBytes("$PWD/t/$f"); $out.Write($b, 0, $b.Length) }
+          $out.Close()
+          foreach ($i in 0..2) { & $ff -hide_banner -loglevel error -f lavfi -i "sine=frequency=$(440 + 220*$i):sample_rate=48000" -t 10 -ac 2 -c:a pcm_s16le -y "t/track$i.wav" }
+          & $ff -hide_banner -loglevel error -y -i t/video.ts -i t/track0.wav -i t/track1.wav -i t/track2.wav `
+            -map 0:v:0 -map 1:a -map 2:a -map 3:a -c:v copy -c:a aac -b:a 192k `
+            -metadata:s:a:0 title=Mikrofon -disposition:a:0 0 -metadata:s:a:1 title=Discord -disposition:a:1 0 `
+            -metadata:s:a:2 title=PC-Ton -disposition:a:2 default -metadata title=Test -shortest t/clip.mkv
+          if ($LASTEXITCODE -ne 0) { throw "Zusammenfügen fehlgeschlagen" }
+          $probe = & $ff -hide_banner -i t/clip.mkv 2>&1 | Select-String 'Stream|Duration|title'
+          $probe
+          "Schnelltest: OK`n" + ($probe -join "`n") | Out-File -Append ffinfo.txt -Encoding utf8
+
       - name: App und Installer bauen
         run: npx tauri build
 
@@ -44,7 +96,10 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item src-tauri/target/release/bundle/nsis/*.exe out/
           Copy-Item src-tauri/target/release/bundle/msi/*.msi out/
-          Copy-Item src-tauri/target/release/gamehub.exe out/GameHub-portable.exe
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item src-tauri/target/release/gamehub.exe portable/GameHub.exe
+          Copy-Item src-tauri/target/release/ffmpeg.exe portable/ffmpeg.exe
+          Compress-Archive portable/* out/GameHub-portable.zip
           Get-ChildItem out
 
       - uses: actions/upload-artifact@v4
@@ -61,6 +116,7 @@ jobs:
           $sha = "${{ github.sha }}".Substring(0, 7)
           $notes = "Automatisch gebaut aus Branch ${{ github.ref_name }}, Commit $sha.`n`n" +
                    "**GameHub_..._x64-setup.exe** = Installer (empfohlen)`n" +
-                   "**GameHub-portable.exe** = ohne Installation starten"
+                   "**GameHub-portable.zip** = ohne Installation (entpacken, GameHub.exe starten)`n`n" +
+                   "``````n" + (Get-Content ffinfo.txt -Raw) + "``````"
           gh release create latest-build out/* --prerelease --target "${{ github.sha }}" `
             --title "Neuester Build ($sha)" --notes "$notes"

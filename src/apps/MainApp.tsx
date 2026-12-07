@@ -5,6 +5,7 @@ import { Titlebar } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
 import { MiniPlayer } from "../widgets/music/MiniPlayer";
+import { RecIndicator } from "../components/RecIndicator";
 
 // Das normale GameHub-Fenster.
 export function MainApp() {
@@ -22,9 +23,12 @@ export function MainApp() {
     <div className="app">
       <Titlebar
         actions={
+          <>
+          <RecIndicator onClick={() => setOpen("clips")} />
           <button className="tb-btn" title="Einstellungen" onClick={() => setOpen("settings")}>
             <Settings size={15} strokeWidth={1.75} />
           </button>
+          </>
         }
       />
       <main className="content">

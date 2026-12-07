@@ -59,6 +59,9 @@
       "wix": {
         "language": "de-DE"
       }
-    }
+    },
+    "externalBin": [
+      "binaries/ffmpeg"
+    ]
   }
 }

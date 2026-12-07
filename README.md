@@ -10,7 +10,7 @@ Gebaut mit **Tauri 2** (Rust) und **React + TypeScript**.
 | 1 | Grundgerüst: Kachel-Übersicht, Overlay, Tray, Autostart, Einstellungen | fertig |
 | 2 | Spiele-Bibliothek | fertig |
 | 3 | Programme, Discord, Musik | fertig |
-| 4 | Clipping (Replay-Puffer) | offen |
+| 4 | Clipping (Replay-Puffer) | fertig (Test auf echter Hardware steht aus) |
 | 5 | Clips-Galerie und Editor | offen |
 | 6 | Cloud | offen |
 
@@ -22,7 +22,7 @@ GitHub baut die App bei jeder Änderung automatisch auf einem Windows-Rechner
 Download: **https://github.com/Sat640/Gamehub/releases/tag/latest-build**
 
 - `GameHub_…_x64-setup.exe` – Installer (empfohlen)
-- `GameHub-portable.exe` – startet ohne Installation
+- `GameHub-portable.zip` – ohne Installation: entpacken, `GameHub.exe` starten
 
 Da die App nicht signiert ist, warnt Windows beim ersten Start („Der Computer wurde durch Windows geschützt").
 Dann auf **Weitere Informationen** → **Trotzdem ausführen** klicken.
@@ -59,6 +59,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\check-umgebung.ps1
 ```powershell
 cd $HOME\Documents\gamehub
 npm install
+powershell -ExecutionPolicy Bypass -File .\tools\get-ffmpeg.ps1
 npm run tauri dev
 ```
 
@@ -94,6 +95,7 @@ src-tauri/           Rust-Teil
   src/programs.rs    Schnellstartleiste
   src/discord.rs     Discord-Status und -Start
   src/process.rs     Prozessliste
+  src/clips/         Replay-Puffer: FFmpeg-Video, WASAPI-Ton (3 Spuren), Speichern
 tools/               Hilfsskripte
 ```
 
@@ -118,6 +120,21 @@ Gespeichert in `%APPDATA%\GameHub\settings.json`. Die Datei kann man löschen, d
   Redirect URI `http://127.0.0.1:43821/callback`, Häkchen bei „Web API", Client ID in GameHub eintragen.
   Steuern geht nur mit Spotify Premium. Die Anmeldung wird verschlüsselt in `%APPDATA%\GameHub\spotify.dat` gespeichert.
 - **Mini-Player:** Leiste unten im Fenster und im Overlay, sobald etwas läuft.
+
+## Clipping (Replay-Puffer)
+
+- **Video:** FFmpeg mit `ddagrab` (Desktop Duplication auf der GPU) und Hardware-Encoder
+  (NVENC/AMF/Quick Sync, sonst x264). FFmpeg schreibt laufend 2-Sekunden-Stücke nach `%TEMP%\GameHub\replay`
+  und überschreibt die ältesten (Ringpuffer).
+- **Ton:** drei getrennte Spuren über WASAPI in Rust: Mikrofon, nur Discord (Process Loopback auf den
+  Discord-Hauptprozess inkl. Unterprozesse) und PC-Ton ohne Discord. Ohne Discord: normaler System-Loopback.
+  Process Loopback braucht Windows 11 oder Windows 10 Build 20348+.
+- **Synchron:** Jedes Audiopaket wird anhand seines QPC-Zeitstempels einsortiert. Die Videozeit wird über die
+  Fortschrittsmeldungen von FFmpeg auf dieselbe QPC-Zeitachse umgerechnet. Feinkorrektur: Einstellung „Ton-Versatz".
+- **Speichern** (Standard `Alt+F10`): MKV mit 1 Videospur und 3 benannten Tonspuren („Mikrofon", „Discord", „PC-Ton")
+  in `Videos\GameHub` (änderbar). Dateiname: Datum, Uhrzeit und erkanntes Spiel.
+- **FFmpeg** wird beim Bauen automatisch heruntergeladen (GPL-Build von BtbN/FFmpeg-Builds) und als `ffmpeg.exe`
+  neben GameHub installiert. Für lokales Bauen: `tools\get-ffmpeg.ps1` ausführen.
 
 ## Verhalten
 

@@ -9,6 +9,7 @@ import { MusicTile } from "./music/MusicTile";
 import { MusicPanel } from "./music/MusicPanel";
 import { DiscordPanel, DiscordTile } from "./discord/Discord";
 import { ProgramsPanel, ProgramsTile } from "./programs/Programs";
+import { ClipsPanel, ClipsTile } from "./clips/Clips";
 
 export type WidgetId = "games" | "music" | "discord" | "programs" | "clips";
 
@@ -20,40 +21,6 @@ export interface WidgetDef {
   span: number;
   Tile: ComponentType;
   Panel: ComponentType;
-}
-
-/* ---------- Clips (Etappe 4) ---------- */
-function ClipsTile() {
-  return (
-    <div className="tile-stack">
-      <div className="status-line">
-        <span className="dot" />
-        <span>Replay-Puffer aus</span>
-      </div>
-      <div className="kv">
-        <span>Clip speichern</span>
-        <kbd>Alt+F10</kbd>
-      </div>
-      <div className="kv">
-        <span>Länge</span>
-        <span>30 s</span>
-      </div>
-      <p className="tile-note">Aufnahme kommt in Etappe 4.</p>
-    </div>
-  );
-}
-
-function ClipsPanel() {
-  return (
-    <div className="planned">
-      <p className="muted">Dieser Bereich wird in Etappe 4 gebaut. Geplant:</p>
-      <ul>
-        <li>Die letzten 15–120 Sekunden dauerhaft im Hintergrund puffern</li>
-        <li>Clip per Hotkey speichern, mit getrennten Tonspuren (Mikrofon, Discord, PC-Ton)</li>
-        <li>Galerie und Editor zum Schneiden (Etappe 5)</li>
-      </ul>
-    </div>
-  );
 }
 
 export const widgets: WidgetDef[] = [

@@ -1,3 +1,4 @@
+mod clips;
 mod discord;
 mod games;
 mod hotkeys;
@@ -35,18 +36,35 @@ fn get_settings(app: AppHandle, state: State<SettingsState>) -> Settings {
 #[tauri::command]
 fn save_settings(app: AppHandle, state: State<SettingsState>, mut settings: Settings) -> Result<Settings, String> {
     let current = state.0.lock().unwrap().clone();
-    // Erkannten Encoder nicht mit einem leeren Wert aus der Oberfläche überschreiben
     if settings.video_encoder.is_empty() {
-        settings.video_encoder = current.video_encoder.clone();
+        settings.video_encoder = "auto".into();
     }
+    settings.replay_seconds = settings.replay_seconds.clamp(15, 120);
+    // Den Ein/Aus-Zustand des Replay-Puffers steuert nur der Schalter (replay_set_enabled)
+    settings.replay_enabled = current.replay_enabled;
     if settings.autostart != current.autostart {
         apply_autostart(&app, settings.autostart)?;
     }
     if settings.overlay_hotkey != current.overlay_hotkey {
-        hotkeys::set_overlay(&app, &settings.overlay_hotkey)?;
+        hotkeys::set(&app, "overlay", &settings.overlay_hotkey)?;
     }
+    if settings.clip_hotkey != current.clip_hotkey {
+        hotkeys::set(&app, "clip", &settings.clip_hotkey)?;
+    }
+    // Ändert sich etwas an der Aufnahme, läuft sie mit den neuen Werten neu an
+    let capture_changed = settings.replay_seconds != current.replay_seconds
+        || settings.capture_monitor != current.capture_monitor
+        || settings.capture_fps != current.capture_fps
+        || settings.capture_resolution != current.capture_resolution
+        || settings.capture_quality != current.capture_quality
+        || settings.video_encoder != current.video_encoder
+        || settings.mic_enabled != current.mic_enabled
+        || settings.mic_device != current.mic_device;
     settings::save(&settings)?;
     *state.0.lock().unwrap() = settings.clone();
+    if capture_changed {
+        clips::restart_if_running(&app);
+    }
     Ok(settings)
 }
 
@@ -134,6 +152,7 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| hotkeys::handle(app, shortcut, event))
@@ -147,6 +166,8 @@ pub fn run() {
         .manage(discord::DiscordState::default())
         .manage(music::local::LocalPlayer::default())
         .manage(music::spotify::Spotify::default())
+        .manage(clips::Recorder::default())
+        .manage(tray::TrayItems::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             tray::create(&handle)?;
@@ -160,31 +181,20 @@ pub fn run() {
             discord::start_watcher(handle.clone());
             music::local::init(&handle);
             music::spotify::init(&handle);
+            clips::init(&handle);
 
             overlay::create(&handle)?;
 
-            if let Err(e) = hotkeys::set_overlay(&handle, &loaded.overlay_hotkey) {
+            if let Err(e) = hotkeys::set(&handle, "overlay", &loaded.overlay_hotkey) {
+                log::warn!("{e}");
+            }
+            if let Err(e) = hotkeys::set(&handle, "clip", &loaded.clip_hotkey) {
                 log::warn!("{e}");
             }
 
             // Liegt die .exe inzwischen woanders, den Autostart-Eintrag auffrischen.
             if loaded.autostart {
                 let _ = apply_autostart(&handle, true);
-            }
-
-            // Erster Start: Hardware erkennen und passenden Encoder speichern.
-            // Läuft im Hintergrund, damit das Fenster nicht wartet.
-            if loaded.video_encoder.is_empty() {
-                let h = handle.clone();
-                std::thread::spawn(move || {
-                    let info = sysinfo::collect();
-                    let state = h.state::<SettingsState>();
-                    let mut s = state.0.lock().unwrap();
-                    s.video_encoder = info.recommended_encoder;
-                    if let Err(e) = settings::save(&s) {
-                        log::warn!("{e}");
-                    }
-                });
             }
 
             let started_by_windows = std::env::args().any(|a| a == AUTOSTART_ARG);
@@ -256,8 +266,21 @@ pub fn run() {
             music::spotify::spotify_login,
             music::spotify::spotify_cancel_login,
             music::spotify::spotify_logout,
-            music::spotify::spotify_control
+            music::spotify::spotify_control,
+            clips::replay_status,
+            clips::replay_set_enabled,
+            clips::replay_save,
+            clips::replay_monitors,
+            clips::replay_mic_devices,
+            clips::open_clip_folder,
+            clips::clip_folder_path
         ])
-        .run(tauri::generate_context!())
-        .expect("GameHub konnte nicht gestartet werden");
+        .build(tauri::generate_context!())
+        .expect("GameHub konnte nicht gestartet werden")
+        .run(|app, event| {
+            // Beim Beenden FFmpeg sauber stoppen und Temp-Dateien löschen
+            if let tauri::RunEvent::Exit = event {
+                clips::stop(app);
+            }
+        });
 }

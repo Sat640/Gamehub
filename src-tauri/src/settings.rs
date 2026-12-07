@@ -17,8 +17,8 @@ pub struct Settings {
     pub start_minimized: bool,
     /// X-Button versteckt das Fenster im Infobereich statt die App zu beenden
     pub close_to_tray: bool,
-    /// Video-Encoder für Clips: "nvenc" | "amf" | "qsv" | "x264".
-    /// Leer = noch nicht erkannt -> wird beim ersten Start automatisch gesetzt.
+    /// Video-Encoder für Clips: "auto" | "nvenc" | "amf" | "qsv" | "x264".
+    /// "auto" = passend zur Grafikkarte des aufgenommenen Monitors.
     pub video_encoder: String,
     /// Tastenkombination für das Overlay, z. B. "Alt+G". Leer = aus.
     pub overlay_hotkey: String,
@@ -28,6 +28,29 @@ pub struct Settings {
     pub music_volume: f32,
     /// Client-ID der eigenen Spotify-App (developer.spotify.com)
     pub spotify_client_id: String,
+
+    // ---- Clipping ----
+    /// Replay-Puffer läuft (wird beim Start von GameHub wieder eingeschaltet)
+    pub replay_enabled: bool,
+    /// Länge des Puffers in Sekunden (15–120)
+    pub replay_seconds: u32,
+    pub clip_hotkey: String,
+    /// Leer = Videos\GameHub
+    pub clip_folder: String,
+    /// "Adapter:Ausgang", leer = Hauptmonitor
+    pub capture_monitor: String,
+    pub capture_fps: u32,
+    /// Zielhöhe in Pixeln als Text ("1080"), "native" = Originalgröße
+    pub capture_resolution: String,
+    /// "high" | "medium" | "low"
+    pub capture_quality: String,
+    pub mic_enabled: bool,
+    /// Leer = Standard-Mikrofon von Windows
+    pub mic_device: String,
+    /// Ton gegenüber dem Bild verschieben (ms, positiv = Ton später)
+    pub av_offset_ms: i32,
+    pub clip_sound: bool,
+    pub clip_notification: bool,
 }
 
 impl Default for Settings {
@@ -36,11 +59,24 @@ impl Default for Settings {
             autostart: false,
             start_minimized: true,
             close_to_tray: true,
-            video_encoder: String::new(),
+            video_encoder: "auto".into(),
             overlay_hotkey: "Alt+G".into(),
             music_folder: String::new(),
             music_volume: 0.6,
             spotify_client_id: String::new(),
+            replay_enabled: false,
+            replay_seconds: 30,
+            clip_hotkey: "Alt+F10".into(),
+            clip_folder: String::new(),
+            capture_monitor: String::new(),
+            capture_fps: 60,
+            capture_resolution: "native".into(),
+            capture_quality: "high".into(),
+            mic_enabled: true,
+            mic_device: String::new(),
+            av_offset_ms: 0,
+            clip_sound: true,
+            clip_notification: true,
         }
     }
 }

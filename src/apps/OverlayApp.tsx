@@ -7,6 +7,7 @@ import { Clock, LogoMark } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
 import { MiniPlayer } from "../widgets/music/MiniPlayer";
+import { RecIndicator } from "../components/RecIndicator";
 
 // Overlay über dem Spiel. Das Fenster selbst ist durchsichtig,
 // der dunkle Hintergrund kommt von .overlay-root.
@@ -55,6 +56,7 @@ export function OverlayApp() {
         </div>
         <Clock />
         <div className="overlay-actions">
+          <RecIndicator onClick={() => setOpen("clips")} />
           <span className="overlay-hint">
             {hotkey && <><kbd>{hotkey}</kbd> oder </>}<kbd>Esc</kbd> schließt
           </span>
