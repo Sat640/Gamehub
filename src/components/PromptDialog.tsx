@@ -8,10 +8,16 @@ export function PromptDialog({
   hint,
   onSubmit,
   onClose,
+  confirmLabel = "Speichern",
+  readOnly,
+  danger,
 }: {
   title: string;
   initial: string;
   hint?: string;
+  confirmLabel?: string;
+  readOnly?: boolean;
+  danger?: boolean;
   onSubmit: (value: string) => void;
   onClose: () => void;
 }) {
@@ -45,14 +51,21 @@ export function PromptDialog({
           }}
         >
           <h2>{title}</h2>
-          <input className="input" autoFocus value={value} onChange={(e) => setValue(e.target.value)} onFocus={(e) => e.target.select()} />
+          <input
+            className="input"
+            autoFocus={!readOnly}
+            readOnly={readOnly}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onFocus={(e) => !readOnly && e.target.select()}
+          />
           {hint && <p className="dialog-hint">{hint}</p>}
           <div className="dialog-actions">
             <button type="button" className="btn" onClick={onClose}>
               Abbrechen
             </button>
-            <button type="submit" className="btn btn-primary">
-              Speichern
+            <button type="submit" className={"btn " + (danger ? "btn-danger" : "btn-primary")} autoFocus={readOnly}>
+              {confirmLabel}
             </button>
           </div>
         </form>

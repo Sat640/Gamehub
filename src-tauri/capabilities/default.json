@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "overlay",
-    "widget-*"
+    "widget-*",
+    "editor"
   ],
   "permissions": [
     "core:default",

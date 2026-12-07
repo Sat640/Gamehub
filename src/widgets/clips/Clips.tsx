@@ -6,6 +6,8 @@ import { Toggle } from "../../components/Toggle";
 import { HotkeyInput } from "../../components/HotkeyInput";
 import { formatSize, replay, useRecentClips, useReplay, type AudioDevice, type Monitor, type RecStatus } from "../../lib/replay";
 import { useSettings } from "../../lib/useSettings";
+import { clips as clipsApi, useClips } from "../../lib/clips";
+import { ClipThumb, Gallery } from "./Gallery";
 
 function statusText(s: RecStatus) {
   if (s.starting) return "Startet …";
@@ -32,11 +34,7 @@ export function ClipsTile() {
         <kbd>{settings?.clipHotkey || "–"}</kbd>
       </div>
       {s.error && !s.running && <p className="tile-error">{s.error}</p>}
-      {s.lastClip && (
-        <button className="last-clip" title="Im Explorer zeigen" onClick={() => revealItemInDir(s.lastClip!.path)}>
-          Zuletzt: {s.lastClip.game} · {Math.round(s.lastClip.seconds)} s
-        </button>
-      )}
+      <RecentStrip />
       <div className="tile-actions">
         <button className="btn btn-small" disabled={!s.running || s.saving} onClick={() => replay.save()}>
           {s.saving ? "Speichert …" : "Clip speichern"}
@@ -49,13 +47,31 @@ export function ClipsTile() {
   );
 }
 
+function RecentStrip() {
+  const list = useClips();
+  const recent = (list ?? []).filter((c) => !c.exported).slice(0, 3);
+  if (!recent.length) return <p className="tile-note">Noch keine Clips gespeichert.</p>;
+  return (
+    <div className="recent-strip">
+      {recent.map((c) => (
+        <button key={c.path} className="recent-clip" title={`${c.game} bearbeiten`} onClick={() => clipsApi.openEditor(c.path)}>
+          <ClipThumb clip={c} compact />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ---------------- Große Ansicht ---------------- */
 
 export function ClipsPanel() {
-  const [tab, setTab] = useState<"status" | "settings">("status");
+  const [tab, setTab] = useState<"gallery" | "status" | "settings">("gallery");
   return (
     <div className="clips-panel">
       <div className="segmented">
+        <button className={tab === "gallery" ? "on" : ""} onClick={() => setTab("gallery")}>
+          Galerie
+        </button>
         <button className={tab === "status" ? "on" : ""} onClick={() => setTab("status")}>
           Aufnahme
         </button>
@@ -63,7 +79,7 @@ export function ClipsPanel() {
           Einstellungen
         </button>
       </div>
-      {tab === "status" ? <StatusTab /> : <SettingsTab />}
+      {tab === "gallery" ? <Gallery /> : tab === "status" ? <StatusTab /> : <SettingsTab />}
     </div>
   );
 }

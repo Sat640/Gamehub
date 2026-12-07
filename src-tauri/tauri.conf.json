@@ -31,7 +31,9 @@
         "scope": [
           "$DATA/GameHub/covers/**",
           "$DATA/GameHub/icons/**",
-          "$DATA/GameHub/music/**"
+          "$DATA/GameHub/music/**",
+          "$DATA/GameHub/thumbs/**",
+          "$TEMP/GameHub/edit/**"
         ]
       }
     }

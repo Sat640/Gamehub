@@ -2,6 +2,8 @@
 //! Per Hotkey wird daraus ein Clip (MKV mit 1 Video- und 3 Tonspuren).
 
 pub mod audio;
+pub mod editor;
+pub mod gallery;
 mod ring;
 mod save;
 mod sys;
@@ -470,6 +472,7 @@ pub fn save_clip(app: &AppHandle) {
                         .show();
                 }
                 let _ = app.emit("clip-saved", &clip);
+                after_clip_written(&app, std::path::Path::new(&clip.path));
                 update(&app, |s| {
                     s.saving = false;
                     s.last_clip = Some(clip);
@@ -487,6 +490,11 @@ pub fn save_clip(app: &AppHandle) {
             }
         }
     });
+}
+
+/// Wird nach jedem neuen Clip/Export aufgerufen (Platz für den Cloud-Abgleich in Etappe 6)
+pub fn after_clip_written(app: &AppHandle, _path: &std::path::Path) {
+    let _ = app.emit("clips-updated", ());
 }
 
 pub fn init(app: &AppHandle) {

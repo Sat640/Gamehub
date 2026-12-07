@@ -170,6 +170,8 @@ pub fn run() {
         .manage(music::local::LocalPlayer::default())
         .manage(music::spotify::Spotify::default())
         .manage(clips::Recorder::default())
+        .manage(clips::gallery::GalleryState::default())
+        .manage(clips::editor::EditorState::default())
         .manage(tray::TrayItems::default())
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -180,6 +182,9 @@ pub fn run() {
             let _ = scope.allow_directory(games::library::covers_dir(), true);
             let _ = scope.allow_directory(games::library::icons_dir(), true);
             let _ = scope.allow_directory(music::local::music_dir(), true);
+            let _ = scope.allow_directory(clips::gallery::thumbs_dir(), true);
+            let _ = std::fs::create_dir_all(clips::editor::edit_dir());
+            let _ = scope.allow_directory(clips::editor::edit_dir(), true);
 
             discord::start_watcher(handle.clone());
             music::local::init(&handle);
@@ -277,7 +282,14 @@ pub fn run() {
             clips::replay_mic_devices,
             clips::replay_output_devices,
             clips::open_clip_folder,
-            clips::clip_folder_path
+            clips::clip_folder_path,
+            clips::gallery::clips_list,
+            clips::gallery::clips_rename,
+            clips::gallery::clips_delete,
+            clips::editor::editor_prepare,
+            clips::editor::open_editor,
+            clips::editor::editor_export,
+            clips::editor::editor_cancel_export
         ])
         .build(tauri::generate_context!())
         .expect("GameHub konnte nicht gestartet werden")
