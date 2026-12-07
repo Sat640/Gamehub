@@ -19,9 +19,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -86,6 +86,8 @@ jobs:
           $probe = & $ff -hide_banner -i t/clip.mkv 2>&1 | Select-String 'Stream|Duration|title'
           $probe
           "Schnelltest: OK`n" + ($probe -join "`n") | Out-File -Append ffinfo.txt -Encoding utf8
+          # "ffmpeg -i" ohne Ausgabe endet immer mit Code 1, das ist hier kein Fehler
+          exit 0
 
       - name: App und Installer bauen
         run: npx tauri build
