@@ -5,6 +5,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Download, Pause, Play, RotateCcw, SkipBack, Volume2, VolumeX } from "lucide-react";
 import { Titlebar } from "../components/Titlebar";
 import { Toaster } from "../components/Toaster";
+import { AppearanceProvider } from "../lib/appearance";
 import { computePeaks, MixPlayer, type TrackMix } from "../editor/mixer";
 import { formatSize } from "../lib/replay";
 import { toast } from "../lib/toast";
@@ -41,6 +42,7 @@ export function EditorApp({ clipPath }: { clipPath: string }) {
   }, [clipPath]);
 
   return (
+    <AppearanceProvider>
     <div className="app editor-app">
       <Titlebar title={data ? `Editor · ${data.name}` : "Clip-Editor"} />
       {error && (
@@ -57,6 +59,7 @@ export function EditorApp({ clipPath }: { clipPath: string }) {
       {data && <Editor data={data} loadingAudio={loadingAudio} setLoadingAudio={setLoadingAudio} />}
       <Toaster />
     </div>
+    </AppearanceProvider>
   );
 }
 

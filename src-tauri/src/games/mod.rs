@@ -58,6 +58,10 @@ pub struct Game {
     pub cover: Option<String>,
     /// Lokaler Pfad zum Symbol aus der .exe (für den Platzhalter)
     pub icon: Option<String>,
+    /// Breites Banner-Bild (Steam "library_hero") für die Startseite
+    pub hero: Option<String>,
+    /// Spiel-Logo mit transparentem Hintergrund
+    pub logo: Option<String>,
     pub favorite: bool,
     pub hidden: bool,
     /// Unix-Zeit in Sekunden, wann zuletzt über GameHub gestartet

@@ -112,7 +112,7 @@ export function useSpotify() {
 
 /** Was gerade im Mini-Player angezeigt wird: lokaler Player hat Vorrang, wenn er ein Lied geladen hat. */
 export interface NowPlaying {
-  source: "local" | "spotify";
+  source: "local" | "spotify" | "youtube" | "system";
   title: string;
   artist: string;
   cover: string | null;

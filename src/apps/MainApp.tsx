@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Settings } from "lucide-react";
+import { Brush, Settings } from "lucide-react";
 import { Toaster } from "../components/Toaster";
 import { Titlebar } from "../components/Titlebar";
 import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
 import { MiniPlayer } from "../widgets/music/MiniPlayer";
 import { RecIndicator } from "../components/RecIndicator";
+import { AppearanceProvider, Backdrop } from "../lib/appearance";
 
 // Das normale GameHub-Fenster.
 export function MainApp() {
@@ -20,11 +21,16 @@ export function MainApp() {
   }, []);
 
   return (
-    <div className="app">
+    <AppearanceProvider>
+    <div className="app main-app">
+      <Backdrop />
       <Titlebar
         actions={
           <>
           <RecIndicator onClick={() => setOpen("clips")} />
+          <button className="tb-btn" title="Anpassen" onClick={() => setOpen("appearance")}>
+            <Brush size={15} strokeWidth={1.75} />
+          </button>
           <button className="tb-btn" title="Einstellungen" onClick={() => setOpen("settings")}>
             <Settings size={15} strokeWidth={1.75} />
           </button>
@@ -38,5 +44,6 @@ export function MainApp() {
       <OpenPanel open={open} onClose={() => setOpen(null)} />
       <Toaster />
     </div>
+    </AppearanceProvider>
   );
 }

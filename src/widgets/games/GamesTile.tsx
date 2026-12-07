@@ -60,10 +60,12 @@ export function GamesTile() {
             }}
           >
             <GameCover game={g} />
+            {g.favorite && <span className="cover-fav" />}
             <span className="cover-hover">
               <span className="play-btn">
                 <Play size={16} fill="currentColor" />
               </span>
+              <span className="cover-name">{g.name}</span>
             </span>
           </button>
         ))}

@@ -13,7 +13,7 @@ mod sysinfo;
 mod tray;
 
 use settings::{Settings, SettingsState};
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 /// Dieses Argument hängt Windows beim Autostart an. So wissen wir,
@@ -40,6 +40,21 @@ fn save_settings(app: AppHandle, state: State<SettingsState>, mut settings: Sett
         settings.video_encoder = "auto".into();
     }
     settings.replay_seconds = settings.replay_seconds.clamp(15, 120);
+    {
+        let a = &mut settings.appearance;
+        a.dim = a.dim.min(90);
+        a.blur = a.blur.min(40);
+        a.tile_opacity = a.tile_opacity.clamp(30, 100);
+        let valid_hex = a.accent.len() == 7 && a.accent.starts_with('#') && a.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
+        if !valid_hex {
+            a.accent = settings::Appearance::default().accent;
+        }
+        for t in a.tiles.iter_mut() {
+            if ![3, 4, 6, 8, 12].contains(&t.span) {
+                t.span = 4;
+            }
+        }
+    }
     // Den Ein/Aus-Zustand des Replay-Puffers steuert nur der Schalter (replay_set_enabled)
     settings.replay_enabled = current.replay_enabled;
     if settings.autostart != current.autostart {
@@ -65,10 +80,30 @@ fn save_settings(app: AppHandle, state: State<SettingsState>, mut settings: Sett
         || settings.output_device != current.output_device;
     settings::save(&settings)?;
     *state.0.lock().unwrap() = settings.clone();
+    // Alle Fenster (Hauptfenster, Overlay, Editor) übernehmen die Änderung sofort
+    let _ = app.emit("settings-changed", &settings);
     if capture_changed {
         clips::restart_if_running(&app);
     }
     Ok(settings)
+}
+
+/// Eigenes Hintergrundbild übernehmen: wird nach %APPDATA%\GameHub\wallpaper kopiert
+#[tauri::command]
+fn set_wallpaper(path: String) -> Result<String, String> {
+    let src = std::path::PathBuf::from(&path);
+    let ext = src
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .filter(|e| ["jpg", "jpeg", "png", "webp", "gif", "bmp"].contains(&e.as_str()))
+        .ok_or("Bitte ein Bild auswählen (jpg, png, webp, gif)")?;
+    let dir = settings::wallpaper_dir();
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dest = dir.join(format!("hintergrund_{stamp}.{ext}"));
+    std::fs::copy(&src, &dest).map_err(|e| format!("Bild kopieren fehlgeschlagen: {e}"))?;
+    Ok(dest.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -183,6 +218,8 @@ pub fn run() {
             let _ = scope.allow_directory(games::library::icons_dir(), true);
             let _ = scope.allow_directory(music::local::music_dir(), true);
             let _ = scope.allow_directory(clips::gallery::thumbs_dir(), true);
+            let _ = std::fs::create_dir_all(settings::wallpaper_dir());
+            let _ = scope.allow_directory(settings::wallpaper_dir(), true);
             let _ = std::fs::create_dir_all(clips::editor::edit_dir());
             let _ = scope.allow_directory(clips::editor::edit_dir(), true);
 
@@ -242,6 +279,7 @@ pub fn run() {
             get_settings,
             save_settings,
             get_system_info,
+            set_wallpaper,
             get_settings_path,
             suspend_hotkeys,
             hide_overlay,

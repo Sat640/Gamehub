@@ -33,7 +33,8 @@
           "$DATA/GameHub/icons/**",
           "$DATA/GameHub/music/**",
           "$DATA/GameHub/thumbs/**",
-          "$TEMP/GameHub/edit/**"
+          "$TEMP/GameHub/edit/**",
+          "$DATA/GameHub/wallpaper/**"
         ]
       }
     }

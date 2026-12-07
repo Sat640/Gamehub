@@ -127,6 +127,10 @@ fn apply(games: &mut [Game], data: &LibraryData) {
         }
         let icon = icons_dir().join(format!("{safe}.png"));
         g.icon = icon.exists().then(|| icon.to_string_lossy().into_owned());
+        let hero = covers_dir().join(format!("{safe}_hero.jpg"));
+        g.hero = hero.exists().then(|| hero.to_string_lossy().into_owned());
+        let logo = covers_dir().join(format!("{safe}_logo.png"));
+        g.logo = logo.exists().then(|| logo.to_string_lossy().into_owned());
     }
 }
 
@@ -204,8 +208,11 @@ fn start_cover_job(app: &AppHandle) {
                     }
                 }
 
-                // Cover
-                if g.cover.is_some() || state.failed.lock().unwrap().contains(&g.id) {
+                // Cover, Banner (Hero) und Logo von Steam
+                let need_cover = g.cover.is_none() && !state.failed.lock().unwrap().contains(&g.id);
+                let hero_key = format!("hero:{}", g.id);
+                let need_hero = g.hero.is_none() && !state.failed.lock().unwrap().contains(&hero_key);
+                if !need_cover && !need_hero {
                     continue;
                 }
                 let appid = match g.steam_app_id {
@@ -227,13 +234,31 @@ fn start_cover_job(app: &AppHandle) {
                         }
                     }
                 };
-                let ok = appid
-                    .map(|id| covers::download_steam_cover(&agent, id, &covers_dir().join(format!("{safe}.jpg"))))
-                    .unwrap_or(false);
-                if ok {
-                    changed += 1;
-                } else {
-                    state.failed.lock().unwrap().insert(g.id.clone());
+                if need_cover {
+                    let ok = appid
+                        .map(|id| covers::download_steam_cover(&agent, id, &covers_dir().join(format!("{safe}.jpg"))))
+                        .unwrap_or(false);
+                    if ok {
+                        changed += 1;
+                    } else {
+                        state.failed.lock().unwrap().insert(g.id.clone());
+                    }
+                }
+                if need_hero {
+                    let ok = appid
+                        .map(|id| {
+                            let hero = covers::download_steam_art(&agent, id, "library_hero.jpg", &covers_dir().join(format!("{safe}_hero.jpg")));
+                            if hero {
+                                covers::download_steam_art(&agent, id, "logo.png", &covers_dir().join(format!("{safe}_logo.png")));
+                            }
+                            hero
+                        })
+                        .unwrap_or(false);
+                    if ok {
+                        changed += 1;
+                    } else {
+                        state.failed.lock().unwrap().insert(hero_key);
+                    }
                 }
                 // Zwischendurch die Oberfläche aktualisieren
                 if changed >= 8 {

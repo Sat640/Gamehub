@@ -1,10 +1,11 @@
-import { Settings as SettingsIcon } from "lucide-react";
+import { Brush, Settings as SettingsIcon } from "lucide-react";
 import { api } from "../lib/api";
 import { widgetById, type WidgetId } from "../widgets/registry";
 import { Panel } from "./Panel";
 import { SettingsView } from "./SettingsView";
+import { AppearanceView } from "./AppearanceView";
 
-export type OpenId = WidgetId | "settings" | null;
+export type OpenId = WidgetId | "settings" | "appearance" | null;
 
 // Zeigt die große Ansicht für den gerade geöffneten Bereich (oder nichts).
 export function OpenPanel({ open, onClose }: { open: OpenId; onClose: () => void }) {
@@ -14,6 +15,14 @@ export function OpenPanel({ open, onClose }: { open: OpenId; onClose: () => void
     return (
       <Panel title="Einstellungen" icon={SettingsIcon} onClose={onClose}>
         <SettingsView />
+      </Panel>
+    );
+  }
+
+  if (open === "appearance") {
+    return (
+      <Panel title="Anpassen" icon={Brush} onClose={onClose}>
+        <AppearanceView />
       </Panel>
     );
   }

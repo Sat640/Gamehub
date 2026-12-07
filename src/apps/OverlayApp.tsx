@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { AppWindow, Settings, X } from "lucide-react";
+import { AppWindow, Brush, Settings, X } from "lucide-react";
 import { api } from "../lib/api";
 import { Toaster } from "../components/Toaster";
 import { Clock, LogoMark } from "../components/Titlebar";
@@ -8,6 +8,7 @@ import { Dashboard } from "../components/Dashboard";
 import { OpenPanel, type OpenId } from "../components/OpenPanel";
 import { MiniPlayer } from "../widgets/music/MiniPlayer";
 import { RecIndicator } from "../components/RecIndicator";
+import { AppearanceProvider } from "../lib/appearance";
 
 // Overlay über dem Spiel. Das Fenster selbst ist durchsichtig,
 // der dunkle Hintergrund kommt von .overlay-root.
@@ -41,6 +42,7 @@ export function OverlayApp() {
   }, []);
 
   return (
+    <AppearanceProvider overlay>
     <div
       key={shownAt}
       className="overlay-root"
@@ -63,6 +65,9 @@ export function OverlayApp() {
           <button className="icon-btn" title="Im Fenster öffnen" onClick={() => api.openMainWindow()}>
             <AppWindow size={15} />
           </button>
+          <button className="icon-btn" title="Anpassen" onClick={() => setOpen("appearance")}>
+            <Brush size={15} />
+          </button>
           <button className="icon-btn" title="Einstellungen" onClick={() => setOpen("settings")}>
             <Settings size={15} />
           </button>
@@ -77,11 +82,12 @@ export function OverlayApp() {
           if (e.target === e.currentTarget) api.hideOverlay();
         }}
       >
-        <Dashboard onOpen={setOpen} />
+        <Dashboard onOpen={setOpen} hero={false} />
       </div>
       <MiniPlayer onOpen={() => setOpen("music")} />
       <OpenPanel open={open} onClose={() => setOpen(null)} />
       <Toaster />
     </div>
+    </AppearanceProvider>
   );
 }

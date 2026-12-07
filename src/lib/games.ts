@@ -16,6 +16,8 @@ export interface Game {
   exe: string | null;
   cover: string | null;
   icon: string | null;
+  hero: string | null;
+  logo: string | null;
   favorite: boolean;
   hidden: boolean;
   lastPlayed: number | null;
@@ -118,4 +120,14 @@ export async function chooseCoverDialog(game: Game) {
   } catch (e) {
     toast(String(e), "error");
   }
+}
+
+export function relativeTime(unix: number | null) {
+  if (!unix) return "";
+  const diff = Date.now() / 1000 - unix;
+  if (diff < 90) return "gerade eben";
+  if (diff < 3600) return `vor ${Math.round(diff / 60)} Min.`;
+  if (diff < 86400) return `vor ${Math.round(diff / 3600)} Std.`;
+  if (diff < 172800) return "gestern";
+  return `vor ${Math.round(diff / 86400)} Tagen`;
 }

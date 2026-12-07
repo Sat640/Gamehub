@@ -57,6 +57,62 @@ pub struct Settings {
     pub av_offset_ms: i32,
     pub clip_sound: bool,
     pub clip_notification: bool,
+
+    /// Aussehen (Hintergrund, Farben, Kacheln)
+    pub appearance: Appearance,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TileConfig {
+    pub id: String,
+    pub visible: bool,
+    /// Breite im 12-Spalten-Raster: 3, 4, 6, 8 oder 12
+    pub span: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Appearance {
+    /// "preset:<name>" oder Pfad zu einem eigenen Bild
+    pub background: String,
+    /// Abdunkeln des Hintergrunds in Prozent (0–90)
+    pub dim: u32,
+    /// Unschärfe des Hintergrunds in Pixeln (0–40)
+    pub blur: u32,
+    /// Akzentfarbe als #rrggbb
+    pub accent: String,
+    /// Deckkraft der Kacheln in Prozent (30–100)
+    pub tile_opacity: u32,
+    /// Großes Banner mit dem zuletzt gespielten Spiel
+    pub show_hero: bool,
+    /// Reihenfolge, Sichtbarkeit und Breite der Kacheln
+    pub tiles: Vec<TileConfig>,
+}
+
+impl Default for TileConfig {
+    fn default() -> Self {
+        Self { id: String::new(), visible: true, span: 4 }
+    }
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        let t = |id: &str, span| TileConfig { id: id.into(), visible: true, span };
+        Self {
+            background: "preset:ember".into(),
+            dim: 45,
+            blur: 0,
+            accent: "#f2913d".into(),
+            tile_opacity: 78,
+            show_hero: true,
+            tiles: vec![t("games", 8), t("clips", 4), t("music", 6), t("discord", 3), t("programs", 3)],
+        }
+    }
+}
+
+pub fn wallpaper_dir() -> PathBuf {
+    data_dir().join("wallpaper")
 }
 
 impl Default for Settings {
@@ -86,6 +142,7 @@ impl Default for Settings {
             av_offset_ms: 0,
             clip_sound: true,
             clip_notification: true,
+            appearance: Appearance::default(),
         }
     }
 }

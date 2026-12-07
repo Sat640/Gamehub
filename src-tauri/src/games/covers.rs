@@ -28,8 +28,21 @@ pub fn download_steam_cover(agent: &ureq::Agent, appid: u32, out: &Path) -> bool
         format!("https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg"),
         format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"),
     ];
+    download_first(agent, &urls, out)
+}
+
+/// Weitere Steam-Bilder, z. B. "library_hero.jpg" (Banner) oder "logo.png"
+pub fn download_steam_art(agent: &ureq::Agent, appid: u32, file: &str, out: &Path) -> bool {
+    let urls = [
+        format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/{file}"),
+        format!("https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{appid}/{file}"),
+    ];
+    download_first(agent, &urls, out)
+}
+
+fn download_first(agent: &ureq::Agent, urls: &[String], out: &Path) -> bool {
     for url in urls {
-        let Ok(mut resp) = agent.get(&url).call() else { continue };
+        let Ok(mut resp) = agent.get(url.as_str()).call() else { continue };
         if resp.status() != 200 {
             continue;
         }

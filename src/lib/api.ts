@@ -26,6 +26,23 @@ export interface Settings {
   avOffsetMs: number;
   clipSound: boolean;
   clipNotification: boolean;
+  appearance: Appearance;
+}
+
+export interface TileConfig {
+  id: string;
+  visible: boolean;
+  span: number;
+}
+
+export interface Appearance {
+  background: string;
+  dim: number;
+  blur: number;
+  accent: string;
+  tileOpacity: number;
+  showHero: boolean;
+  tiles: TileConfig[];
 }
 
 export interface Gpu {
@@ -53,6 +70,7 @@ export const api = {
   hideOverlay: (restore = true) => invoke<void>("hide_overlay", { restore }),
   openMainWindow: () => invoke<void>("open_main_window"),
   openWidgetWindow: (id: string, title: string) => invoke<void>("open_widget_window", { id, title }),
+  setWallpaper: (path: string) => invoke<string>("set_wallpaper", { path }),
 };
 
 export const encoderLabel: Record<SystemInfo["recommendedEncoder"], string> = {

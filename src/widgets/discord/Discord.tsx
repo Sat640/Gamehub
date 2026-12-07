@@ -5,10 +5,13 @@ export function DiscordTile() {
   const d = useDiscord();
   if (!d) return null;
   return (
-    <div className="tile-stack">
-      <div className="status-line">
-        <span className={"dot" + (d.running ? " on" : "")} />
-        <span>{d.running ? `${d.variant} läuft` : d.installed ? "Läuft nicht" : "Nicht installiert"}</span>
+    <div className="tile-discord">
+      <div className={"discord-state" + (d.running ? " online" : "")}>
+        <span className="discord-dot" />
+        <div>
+          <div className="discord-label">{d.running ? "Online" : d.installed ? "Offline" : "Nicht installiert"}</div>
+          <div className="tile-note">{d.running ? d.variant : "Discord läuft nicht"}</div>
+        </div>
       </div>
       {d.installed && (
         <div>

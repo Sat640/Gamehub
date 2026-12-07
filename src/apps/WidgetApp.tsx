@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Pin, PinOff } from "lucide-react";
 import { Toaster } from "../components/Toaster";
+import { AppearanceProvider } from "../lib/appearance";
 import { Titlebar } from "../components/Titlebar";
 import { widgetById } from "../widgets/registry";
 
@@ -18,6 +19,7 @@ export function WidgetApp({ id }: { id: string }) {
   };
 
   return (
+    <AppearanceProvider>
     <div className="app widget-window">
       <Titlebar
         title={w.title}
@@ -37,5 +39,6 @@ export function WidgetApp({ id }: { id: string }) {
       </main>
       <Toaster />
     </div>
+    </AppearanceProvider>
   );
 }

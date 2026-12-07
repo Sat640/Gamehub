@@ -63,10 +63,10 @@ export function ProgramsTile() {
   return (
     <div className="tile-stack">
       <div className="app-row">
-        {list.slice(0, 7).map((p) => (
+        {list.slice(0, 8).map((p) => (
           <button
             key={p.id}
-            className={"app-btn" + (p.missing ? " missing" : "")}
+            className={"app-tile" + (p.missing ? " missing" : "")}
             title={p.missing ? `${p.name} (Datei fehlt)` : p.name}
             onClick={(e) => {
               e.stopPropagation();
@@ -78,7 +78,10 @@ export function ProgramsTile() {
               menu.open(p, e.clientX, e.clientY);
             }}
           >
-            <ProgramIcon p={p} size={28} />
+            <span className="app-btn">
+              <ProgramIcon p={p} size={28} />
+            </span>
+            <span className="app-label">{p.name}</span>
           </button>
         ))}
         <button
@@ -92,7 +95,7 @@ export function ProgramsTile() {
           <Plus size={16} />
         </button>
       </div>
-      <p className="tile-note">{list.length ? "Klick startet, Rechtsklick für mehr." : "Füge Programme hinzu, die du oft startest."}</p>
+      {!list.length && <p className="tile-note">Füge Programme hinzu, die du oft startest.</p>}
       {menu.ui}
     </div>
   );
